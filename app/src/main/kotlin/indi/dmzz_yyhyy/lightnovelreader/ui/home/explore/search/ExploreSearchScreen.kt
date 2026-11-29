@@ -354,7 +354,7 @@ private fun SearchSuggestions(
                         ) {
                             SectionHeader(
                                 modifier = Modifier.weight(1f),
-                                text = stringResource(R.string.search_history),
+                                text = stringResource(R.string.explore_search_history),
                             )
                             TextButton(onClick = clearHistory) {
                                 Text(stringResource(R.string.clear_all))

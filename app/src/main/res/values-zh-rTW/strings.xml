@@ -341,7 +341,7 @@
     <string name="search_no_results">找不到內容</string>
     <string name="search_no_results_desc">檢查拼字，或換個關鍵字再試</string>
     <string name="search_results_title">\"%1$s\" 的搜尋結果 (%2$d%3$s)</string>
-    <string name="search_history">搜尋歷史</string>
+    <string name="explore_search_history">搜尋歷史</string>
     <string name="start_reading">開始閱讀</string>
     <string name="continue_reading">繼續閱讀</string>
     <string name="resume_last_reading">繼續上次閱讀</string>
@@ -406,8 +406,8 @@
     <string name="log_source">日誌來源</string>
     <string name="log_clear">刪除所有暫存日誌 Logs</string>
     <string name="log_clear_desc">清除應用程式快取時，這些暫存日誌也將被刪除</string>
-    <string name="auto_scroll">自動捲動</string>
-    <string name="word_wrap">自動換行</string>
+    <string name="log_auto_scroll">自動捲動</string>
+    <string name="log_word_wrap">自動換行</string>
     <string name="log_shared">分享的日誌</string>
     <string name="log_crash">App 當機</string>
     <string name="log_empty_list">空日誌列表</string>
@@ -418,15 +418,15 @@
     <string name="detail_info_updated_on">更新</string>
     <string name="detail_info_tags">標籤</string>
     <string name="detail_info_stats">統計</string>
-    <string name="calendar">日曆</string>
+    <string name="stats_calendar">日曆</string>
     <string name="activity_collections">已收藏</string>
     <plurals name="n_books">
         <item quantity="other">%d 本書</item>
     </plurals>
     <string name="heatmap_indicator_less">少</string>
     <string name="heatmap_indicator_more">多 (%d+)</string>
-    <string name="no_records">沒有記錄</string>
-    <string name="reading_sessions">閱讀會話</string>
+    <string name="stats_no_records">沒有記錄</string>
+    <string name="stats_reading_sessions">閱讀會話</string>
     <string name="cached">已快取</string>
     <string name="cached_false">未快取</string>
     <string name="unit_hours">&#160;小時&#160;</string>
@@ -449,7 +449,7 @@
     <string name="rule_match">匹配內容</string>
     <string name="rule_replacement">替換為</string>
     <string name="rule_is_regex">使用正則匹配</string>
-    <string name="edit_rule">編輯規則</string>
+    <string name="rule_edit">編輯規則</string>
     <string name="text_field_required">此欄位必填。</string>
     <string name="load_failed">載入失敗</string>
     <string name="error_book_title">未知內容</string>
@@ -680,5 +680,5 @@
     <string name="settings_text_indent">文字縮排</string>
     <string name="settings_line_height">行高</string>
     <string name="retry">重試</string>
-    <string name="trend_change">變化</string>
+    <string name="stats_trend_change">變化</string>
 </resources>

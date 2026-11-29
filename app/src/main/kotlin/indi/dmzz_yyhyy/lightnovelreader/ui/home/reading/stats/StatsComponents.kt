@@ -89,7 +89,7 @@ fun StatsPanel(
 }
 
 @Composable
-fun StatsEmptyHint(text: String = stringResource(R.string.no_records)) {
+fun StatsEmptyHint(text: String = stringResource(R.string.stats_no_records)) {
     Text(
         text = text,
         modifier = Modifier

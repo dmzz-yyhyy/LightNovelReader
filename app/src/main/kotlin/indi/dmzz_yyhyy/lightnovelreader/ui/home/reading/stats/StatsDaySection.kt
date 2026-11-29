@@ -43,14 +43,14 @@ fun StatsDaySection(
     val dateText = date.toStatsDate()
 
     Column(Modifier.padding(horizontal = 18.dp)) {
-        StatsSectionTitle(stringResource(R.string.day)) {
+        StatsSectionTitle(stringResource(R.string.stats_day_title)) {
             IconButton(
                 onClick = { onSelectDate(date.minusDays(1)) },
                 enabled = date.isAfter(uiState.startDate)
             ) {
                 Icon(
                     painter = painterResource(R.drawable.arrow_back_24px),
-                    contentDescription = stringResource(R.string.previous_day)
+                    contentDescription = "previous"
                 )
             }
             IconButton(
@@ -59,7 +59,7 @@ fun StatsDaySection(
             ) {
                 Icon(
                     painter = painterResource(R.drawable.arrow_forward_24px),
-                    contentDescription = stringResource(R.string.next_day)
+                    contentDescription = "next"
                 )
             }
         }
@@ -92,7 +92,7 @@ private fun DayContent(
     if (details == null) {
         Column {
             Text("—", style = typography.displayLarge)
-            StatsEmptyHint(stringResource(R.string.no_records_day))
+            StatsEmptyHint(stringResource(R.string.stats_no_records_day))
         }
         return
     }
@@ -105,7 +105,7 @@ private fun DayContent(
             )
             Spacer(Modifier.weight(1f))
             Text(
-                text = pluralStringResource(R.plurals.n_reads, details.readCount, details.readCount),
+                text = pluralStringResource(R.plurals.stats_n_reads, details.readCount, details.readCount),
                 style = typography.bodySmall,
                 color = colorScheme.outline
             )
