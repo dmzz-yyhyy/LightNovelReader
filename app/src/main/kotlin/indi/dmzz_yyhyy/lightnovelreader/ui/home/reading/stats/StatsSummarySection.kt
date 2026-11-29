@@ -54,17 +54,17 @@ fun StatsSummarySection(uiState: StatsOverviewUiState) {
     Column(Modifier.padding(horizontal = 18.dp)) {
         StatsSectionTitle(stringResource(R.string.overview))
         if (summary == null) {
-            StatsPanel { StatsEmptyHint(stringResource(R.string.no_records_yet)) }
+            StatsPanel { StatsEmptyHint(stringResource(R.string.stats_no_records_yet)) }
             Spacer(Modifier.height(12.dp))
             return@Column
         }
         SummaryHero(summary)
         Spacer(Modifier.height(8.dp))
         SummaryLedger(summary)
-        StatsSectionTitle(stringResource(R.string.distribution))
+        StatsSectionTitle(stringResource(R.string.stats_distribution))
         SummaryDistribution(summary)
         if (summary.topBooks.isNotEmpty()) {
-            StatsSectionTitle(stringResource(R.string.most_read))
+            StatsSectionTitle(stringResource(R.string.stats_most_read))
             SummaryTopBooks(summary)
         }
         Spacer(Modifier.height(20.dp))
@@ -78,7 +78,7 @@ private fun SummaryHero(summary: StatsSummary) {
 
     StatsPanel {
         Text(
-            text = stringResource(R.string.total_reading_time),
+            text = stringResource(R.string.stats_total_reading_time),
             style = typography.titleSmall,
             color = colorScheme.onSurfaceVariant
         )
@@ -110,7 +110,7 @@ private fun SummaryHero(summary: StatsSummary) {
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            text = stringResource(R.string.since_date, summary.firstDate.toStatsDate()),
+            text = stringResource(R.string.stats_since_date, summary.firstDate.toStatsDate()),
             style = typography.bodyMedium,
             color = colorScheme.outline
         )
@@ -123,34 +123,34 @@ private fun SummaryLedger(
 ) {
     val rows = listOf(
         LedgerRow(
-            stringResource(R.string.reading_sessions),
-            pluralStringResource(R.plurals.n_reads, summary.totalReads, summary.totalReads)
+            stringResource(R.string.stats_reading_sessions),
+            pluralStringResource(R.plurals.stats_n_reads, summary.totalReads, summary.totalReads)
         ),
         LedgerRow(
-            stringResource(R.string.average),
+            stringResource(R.string.stats_average),
             formatMinutes(summary.averageMinutesPerActiveDay)
         ),
         LedgerRow(
-            stringResource(R.string.average_all_days),
+            stringResource(R.string.stats_average_all_days),
             formatMinutes(summary.averageMinutesPerDay)
         ),
         LedgerRow(
-            stringResource(R.string.longest_day),
+            stringResource(R.string.stats_longest_day),
             formatMinutes(summary.longestDayMinutes),
             summary.longestDayDate.toStatsDate()
         ),
         LedgerRow(
-            stringResource(R.string.current_streak),
-            pluralStringResource(R.plurals.n_days, summary.currentStreak, summary.currentStreak)
+            stringResource(R.string.stats_current_streak),
+            pluralStringResource(R.plurals.stats_n_days, summary.currentStreak, summary.currentStreak)
         ),
         LedgerRow(
-            stringResource(R.string.longest_streak),
-            pluralStringResource(R.plurals.n_days, summary.longestStreak, summary.longestStreak),
+            stringResource(R.string.stats_longest_streak),
+            pluralStringResource(R.plurals.stats_n_days, summary.longestStreak, summary.longestStreak),
             "${summary.longestStreakStart.toStatsDate()} – " +
                     summary.longestStreakEnd.toStatsDate()
         ),
         LedgerRow(
-            stringResource(R.string.books_read),
+            stringResource(R.string.stats_books_read),
             pluralStringResource(R.plurals.n_books, summary.startedCount, summary.startedCount)
         )
     )
@@ -204,7 +204,7 @@ private fun SummaryDistribution(
 
     StatsPanel {
         Text(
-            text = stringResource(R.string.by_hour),
+            text = stringResource(R.string.stats_by_hour),
             style = typography.titleSmall,
             color = colorScheme.onSurfaceVariant
         )
@@ -217,7 +217,7 @@ private fun SummaryDistribution(
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            text = stringResource(R.string.by_weekday),
+            text = stringResource(R.string.stats_by_weekday),
             style = typography.titleSmall,
             color = colorScheme.onSurfaceVariant
         )

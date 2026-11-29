@@ -350,7 +350,7 @@
     <string name="search_no_results">Результаты не найдены</string>
     <string name="search_no_results_desc">Проверьте правописание или попробуйте другие ключевые слова на китайском.</string>
     <string name="search_results_title">Результаты поиска по \"%1$s\" (%2$d%3$s)</string>
-    <string name="search_history">История поиска</string>
+    <string name="explore_search_history">История поиска</string>
     <string name="start_reading">Начать чтение</string>
     <string name="continue_reading">Продолжить чтение</string>
     <string name="resume_last_reading">Читать дальше</string>
@@ -421,8 +421,8 @@
     <string name="log_source">Источник лога</string>
     <string name="log_clear">Очистить временные логи</string>
     <string name="log_clear_desc">Логи также удалятся при очистке кэша приложения</string>
-    <string name="auto_scroll">Автопрокрутка</string>
-    <string name="word_wrap">Перенос слов</string>
+    <string name="log_auto_scroll">Автопрокрутка</string>
+    <string name="log_word_wrap">Перенос слов</string>
     <string name="log_shared">Логи поделены</string>
     <string name="log_crash">Сбой приложения</string>
     <string name="log_empty_list">Список логов пуст</string>
@@ -433,7 +433,7 @@
     <string name="detail_info_updated_on">Обновлено</string>
     <string name="detail_info_tags">Теги</string>
     <string name="detail_info_stats">Сводка</string>
-    <string name="calendar">Календарь</string>
+    <string name="stats_calendar">Календарь</string>
     <string name="activity_collections">Уже на полке</string>
     <plurals name="n_books">
         <item quantity="one">%d книга</item>
@@ -443,8 +443,8 @@
     </plurals>
     <string name="heatmap_indicator_less">Меньше</string>
     <string name="heatmap_indicator_more">Больше (%d+)</string>
-    <string name="no_records">Нет записей</string>
-    <string name="reading_sessions">Сессии чтения</string>
+    <string name="stats_no_records">Нет записей</string>
+    <string name="stats_reading_sessions">Сессии чтения</string>
     <string name="cached">В кэше</string>
     <string name="cached_false">Не в кэше</string>
     <string name="unit_hours">ч&#160;</string>
@@ -470,7 +470,7 @@
     <string name="rule_match">Match content</string>
     <string name="rule_replacement">Replace with</string>
     <string name="rule_is_regex">Use regex matching</string>
-    <string name="edit_rule">Edit Rule</string>
+    <string name="rule_edit">Edit Rule</string>
     <string name="text_field_required">This field is required.</string>
     <string name="load_failed">Failed to load</string>
     <string name="error_book_title">Unknown Content</string>
@@ -710,5 +710,5 @@
     <string name="settings_text_indent">Text Indent</string>
     <string name="settings_line_height">Line Height</string>
     <string name="retry">Retry</string>
-    <string name="trend_change">Изменение</string>
+    <string name="stats_trend_change">Изменение</string>
 </resources>

@@ -13,9 +13,9 @@ import java.util.Locale
 enum class TrendMode(
     @param:StringRes val labelRes: Int
 ) {
-    Week(R.string.week),
-    Month(R.string.month),
-    Year(R.string.year)
+    Week(R.string.stats_week_title),
+    Month(R.string.stats_month_title),
+    Year(R.string.stats_year_title)
 }
 
 @Immutable
