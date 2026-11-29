@@ -154,7 +154,7 @@ fun EditTextFormattingRuleBottomSheet(
                 modifier = Modifier
                     .padding(bottom = 16.dp)
                     .padding(horizontal = 24.dp),
-                text = stringResource(R.string.edit_rule),
+                text = stringResource(R.string.rule_edit),
                 style = typography.displayMedium
             )
             Column(

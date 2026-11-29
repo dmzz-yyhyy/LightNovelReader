@@ -65,7 +65,7 @@ fun StatsCalendarSection(
     )
 
     Column(modifier = Modifier.padding(horizontal = 18.dp)) {
-        StatsSectionTitle(stringResource(R.string.calendar)) {
+        StatsSectionTitle(stringResource(R.string.stats_calendar)) {
             if (selectedDate != today) {
                 TextButton(onClick = { onSelectedDate(today) }) {
                     Text(stringResource(R.string.back_to_today))
