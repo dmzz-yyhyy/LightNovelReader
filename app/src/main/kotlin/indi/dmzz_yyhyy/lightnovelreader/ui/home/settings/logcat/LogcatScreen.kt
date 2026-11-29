@@ -381,7 +381,7 @@ private fun TopBar(
                         )
                     } else {
                         DropdownMenuItem(
-                            text = { MenuSwitch(stringResource(R.string.auto_scroll), uiState.autoScrollEnabled) },
+                            text = { MenuSwitch(stringResource(R.string.log_auto_scroll), uiState.autoScrollEnabled) },
                             onClick = {
                                 uiState.autoScrollEnabled = !uiState.autoScrollEnabled
                                 uiState.menuExpanded = false
@@ -389,7 +389,7 @@ private fun TopBar(
                         )
                     }
                     DropdownMenuItem(
-                        text = { MenuSwitch(stringResource(R.string.word_wrap), uiState.wrapText) },
+                        text = { MenuSwitch(stringResource(R.string.log_word_wrap), uiState.wrapText) },
                         onClick = { uiState.wrapText = !uiState.wrapText; uiState.menuExpanded = false }
                     )
                 }
