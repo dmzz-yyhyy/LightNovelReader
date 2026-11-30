@@ -1,10 +1,12 @@
 package io.nightfish.lightnovelreader.api.web
 
 import io.nightfish.lightnovelreader.api.identifier.Identifier
+import io.nightfish.lightnovelreader.api.plugin.PluginScope
 
 /**
  * 网络书本数据源管理接口
  * 提供注册、注销及获取已激活数据源的能力
+ * 通过作用域绑定的实例注册的数据源随[PluginScope]关闭而注销
  *
  * @since Api 2
  */

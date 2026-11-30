@@ -141,9 +141,10 @@ interface BookRepositoryApi {
     /**
      * 将书本标签点击事件交于数据源处处理
      *
-     * @param tag 书本标签名称
+     * @param tag 被点击的标签标识符
      * @return 由宿主应用打开的 Navigation 3 路由或 `null`
      *
+     * @since Api 4
      */
-    fun progressBookTagClick(tag: String): NavKey?
+    fun progressBookTagClick(tag: Identifier.Tag): NavKey?
 }

@@ -7,7 +7,7 @@ import indi.dmzz_yyhyy.lightnovelreader.data.local.backup.BackupTable
 import io.nightfish.lightnovelreader.api.identifier.Identifier
 
 @Entity(tableName = "datasource")
-@BackupTable(BackupGroup.METADATA, "id", "datasource")
+@BackupTable(BackupGroup.METADATA, "id", Identifier.DataSource.TYPE)
 data class DataSourceEntity(
     @PrimaryKey
     val id: Identifier.DataSource

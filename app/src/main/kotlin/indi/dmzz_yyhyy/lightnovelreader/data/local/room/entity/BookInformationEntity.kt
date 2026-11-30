@@ -7,7 +7,6 @@ import androidx.room.PrimaryKey
 import androidx.room.TypeConverters
 import indi.dmzz_yyhyy.lightnovelreader.data.local.backup.BackupGroup
 import indi.dmzz_yyhyy.lightnovelreader.data.local.backup.BackupTable
-import indi.dmzz_yyhyy.lightnovelreader.data.local.room.converter.ListConverter
 import indi.dmzz_yyhyy.lightnovelreader.data.local.room.converter.LocalDateTimeConverter
 import indi.dmzz_yyhyy.lightnovelreader.data.local.room.converter.UriConverter
 import indi.dmzz_yyhyy.lightnovelreader.data.local.room.converter.WorldCountConverter
@@ -17,12 +16,11 @@ import java.time.LocalDateTime
 
 @TypeConverters(
     LocalDateTimeConverter::class,
-    ListConverter::class,
     WorldCountConverter::class,
     UriConverter::class
 )
 @Entity(tableName = "book_information")
-@BackupTable(BackupGroup.CACHE, "id", "book")
+@BackupTable(BackupGroup.CACHE, "id", Identifier.Book.TYPE)
 data class BookInformationEntity(
     @PrimaryKey
     val id: Identifier.Book,
@@ -32,7 +30,7 @@ data class BookInformationEntity(
     val coverUri: Uri,
     val author: String,
     val description: String,
-    val tags: List<String>,
+    val tags: List<Identifier.Tag>,
     @ColumnInfo(name = "publishing_house")
     val publishingHouse: String,
     @ColumnInfo(name = "word_count")

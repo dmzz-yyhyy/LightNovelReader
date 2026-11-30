@@ -29,6 +29,7 @@ import indi.dmzz_yyhyy.lightnovelreader.utils.classLoader
 import indi.dmzz_yyhyy.lightnovelreader.utils.getApkSignatures
 import indi.dmzz_yyhyy.lightnovelreader.utils.isSignatureMatch
 import io.nightfish.lightnovelreader.api.ApiCompat
+import io.nightfish.lightnovelreader.api.identifier.Identifier
 import io.nightfish.lightnovelreader.api.plugin.LightNovelReaderPlugin
 import io.nightfish.lightnovelreader.api.plugin.Plugin
 import io.nightfish.lightnovelreader.api.plugin.PluginConstants
@@ -38,6 +39,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.zip.ZipFile
@@ -55,12 +58,19 @@ class PluginManager @Inject constructor(
         const val TAG = "PluginManager"
     }
 
-    private val mutableAllPluginMetadataList = mutableStateListOf<PluginMetadata>()
-    val allPluginList: List<PluginMetadata> get() = mutableAllPluginMetadataList
-    private val mutableLoadedPluginMap = mutableMapOf<String, LightNovelReaderPlugin>()
-    val loadedPluginMap: Map<String, LightNovelReaderPlugin> get() = mutableLoadedPluginMap
-    private val mutableErrorPluginMap = mutableMapOf<String, String>()
-    val errorPluginMap: Map<String, String> get() = mutableErrorPluginMap
+    val allPluginList: List<PluginMetadata>
+        field = mutableStateListOf<PluginMetadata>()
+
+    private data class LoadedPlugin(
+        val id: Identifier.Plugin,
+        val instance: LightNovelReaderPlugin,
+        val scope: HostPluginScope
+    )
+
+    private val pluginLifecycle = Mutex()
+    private val loadedPlugins = linkedMapOf<String, LoadedPlugin>()
+    val errorPluginMap: Map<String, String>
+        field = mutableMapOf<String, String>()
 
     private val enabledPluginsUserData =
         userDataRepository.userData(UserDataPath.Plugin.EnabledPlugins)
@@ -92,15 +102,41 @@ class PluginManager @Inject constructor(
         }
     }
 
-    suspend fun unloadPlugin(packageName: String) {
-        loadedPluginMap[packageName]?.onUnload()
-        mutableLoadedPluginMap.remove(packageName)
-        webBookDataSourceManager.unloadWebDataSourcesFromClassLoader(packageName)
-        val enabledPlugins = enabledPluginsUserData.getOrDefault(emptyList()).toMutableList()
-        if (packageName in enabledPlugins) {
-            enabledPlugins -= packageName
-            enabledPluginsUserData.asynchronousSet(enabledPlugins)
+    private fun unloadPluginRuntime(packageName: String) {
+        val loaded = synchronized(loadedPlugins) { loadedPlugins.remove(packageName) } ?: return
+        var failure: Throwable? = null
+        try {
+            loaded.instance.onUnload()
+        } catch (error: Throwable) {
+            failure = error
         }
+        try {
+            loaded.scope.close()
+        } catch (error: Throwable) {
+            val previous = failure
+            if (previous == null) failure =
+                error else if (previous !== error) previous.addSuppressed(error)
+        }
+        failure?.let { throw it }
+    }
+
+    internal fun getPluginsByTags(tags: Set<Identifier.Tag>): List<Identifier.Plugin> =
+        synchronized(loadedPlugins) { loadedPlugins.values.toList() }
+            .mapNotNull { plugin -> plugin.id.takeIf { plugin.instance.tags.any(tags::contains) } }
+
+    suspend fun unloadPlugin(packageName: String) = pluginLifecycle.withLock {
+        unloadPluginRuntime(packageName)
+        val enabledPlugins = enabledPluginsUserData.getOrDefault(emptyList())
+        if (packageName in enabledPlugins) {
+            enabledPluginsUserData.set(enabledPlugins - packageName)
+        }
+    }
+
+    suspend fun unloadDisabledPlugins() = pluginLifecycle.withLock {
+        val enabled = enabledPluginsUserData.getOrDefault(emptyList()).toSet()
+        val disabled =
+            synchronized(loadedPlugins) { loadedPlugins.keys.filterNot(enabled::contains) }
+        disabled.forEach(::unloadPluginRuntime)
     }
 
     suspend fun initAllAppPlugin(): List<PluginAppInfo> {
@@ -185,7 +221,7 @@ class PluginManager @Inject constructor(
                     Log.w(TAG, "metadata.json not found in ${dir.name}, skipping")
                     continue
                 }
-                mutableAllPluginMetadataList.removeAll {
+                allPluginList.removeAll {
                     it.packageName == dir.name
                 }
                 val metadata = try {
@@ -202,7 +238,7 @@ class PluginManager @Inject constructor(
                         )
                     } else metadata
                 }
-                metadata.also(mutableAllPluginMetadataList::add)
+                metadata.also(allPluginList::add)
                 if (enabledPlugins.contains(dir.name) && ApiCompat.isSupported(metadata.apiVersion)) {
                     loadPlugin(dir.name).onErr {
                         Log.e(TAG, "failed to load plugin ${dir.name}")
@@ -289,7 +325,7 @@ class PluginManager @Inject constructor(
         if (lock.exists()) {
             deletePluginWithoutData(pluginDir)
         }
-        loadedPluginMap[packageName]?.let {
+        if (synchronized(loadedPlugins) { packageName in loadedPlugins }) {
             unloadPlugin(packageName)
         }
 
@@ -377,8 +413,8 @@ class PluginManager @Inject constructor(
             return@flow
         }
         lock.delete()
-        mutableAllPluginMetadataList.removeAll { it.packageName == packageName }
-        mutableAllPluginMetadataList.add(newPluginMetadata)
+        allPluginList.removeAll { it.packageName == packageName }
+        allPluginList.add(newPluginMetadata)
         emit(InstallState.Completed(packageName))
     }
         .flowOn(Dispatchers.IO)
@@ -390,14 +426,21 @@ class PluginManager @Inject constructor(
         error.outputStream().buffered().use {
             it.write(message.toByteArray())
         }
-        mutableErrorPluginMap[packageName] = message
+        errorPluginMap[packageName] = message
     }
 
+    @Suppress("unused")
     fun getPluginError(packageName: String) {
         getPluginLoadError(getPluginDir(packageName))
     }
 
     suspend fun loadPlugin(
+        pluginPackage: String
+    ): Result<PluginMetadata, Throwable> = pluginLifecycle.withLock {
+        loadPluginRuntime(pluginPackage)
+    }
+
+    private suspend fun loadPluginRuntime(
         pluginPackage: String
     ): Result<PluginMetadata, Throwable> {
         val pluginDir = getPluginDir(pluginPackage)
@@ -414,50 +457,79 @@ class PluginManager @Inject constructor(
             plugin.setReadOnly()
         }.andThen {
             getPluginMetadataAndPluginClass(packageInfo.packageName)
-        }.andThen { pair ->
-            mutableErrorPluginMap.remove(pluginPackage)
-            require(pair.first.namespace != "lightnovelreader") { "The host namespace is reserved" }
-            require(pair.first.namespace.matches(Regex("[A-Za-z0-9_.-]+"))) { "Invalid plugin namespace" }
-            require(mutableAllPluginMetadataList.none { it.packageName != pluginPackage && it.namespace == pair.first.namespace }) { "Plugin namespace is already in use" }
-            val pluginClazz = pair.second
-            val pluginContext = PluginContext(
-                namespace = pair.first.namespace,
-                packageName = packageInfo.packageName,
-                dataDir = getPluginDataDir(pluginDir),
-                pluginFile = plugin,
-                assetDir = getPluginAssetDir(pluginDir)
-            )
-            val instance = pluginInjector.providePlugin(
-                pluginClazz,
-                pluginContext
-            )
-                ?: return@andThen Err(Error("Failed to create instance of plugin class: ${pluginClazz.name}"))
-            instance.onLoad()
-
-            val classLoader = instance.javaClass.classLoader
-            if (classLoader !is PathClassLoader) return@andThen Err(Error("Failed to get DexClassLoader from plugin instance, got: ${classLoader?.javaClass?.name}"))
-            val webDataSourceClassNames = appContext.packageManager
-                .getPackageArchiveInfo(plugin.absolutePath, PackageManager.GET_META_DATA)
-                ?.applicationInfo?.metaData?.getString("lnr_web_data_source")
-                ?.split(";")
-                ?.filter { it.isNotEmpty() }
-                ?: emptyList()
+        }.andThen { (metadata, pluginClass) ->
             runCatching {
-                webBookDataSourceManager.loadWebDataSourcesFromClassLoader(
-                    classLoader,
-                    pluginInjector,
-                    pluginPackage,
-                    pair.first.namespace,
-                    webDataSourceClassNames
-                )
-            }.onErr {
-                markPluginError(pluginPackage, it.message.toString())
-                unloadPlugin(pluginPackage)
-                return@andThen Err(it)
+                require(metadata.namespace != Identifier.HOST_NAMESPACE) { "The host namespace is reserved" }
+                require(metadata.namespace.matches(Regex("[A-Za-z0-9_.-]+"))) { "Invalid plugin namespace" }
+                require(this@PluginManager.allPluginList.none {
+                    it.packageName != pluginPackage && it.namespace == metadata.namespace
+                }) { "Plugin namespace is already in use" }
+                this@PluginManager.errorPluginMap.remove(pluginPackage)
+                if (synchronized(loadedPlugins) { pluginPackage in loadedPlugins }) {
+                    return@runCatching metadata
+                }
+                val classLoader = pluginClass.classLoader
+                check(classLoader is PathClassLoader) {
+                    "Failed to get DexClassLoader from plugin class: ${classLoader?.javaClass?.name}"
+                }
+                val scope = HostPluginScope()
+                var instance: LightNovelReaderPlugin? = null
+                try {
+                    val pluginContext = PluginContext(
+                        namespace = metadata.namespace,
+                        packageName = packageInfo.packageName,
+                        dataDir = getPluginDataDir(pluginDir),
+                        pluginFile = plugin,
+                        assetDir = getPluginAssetDir(pluginDir)
+                    )
+                    val created = checkNotNull(
+                        pluginInjector.providePlugin(
+                            pluginClass,
+                            pluginContext,
+                            scope
+                        )
+                    ) {
+                        "Failed to create instance of plugin class: ${pluginClass.name}"
+                    }
+                    instance = created
+                    created.onLoad()
+                    val webDataSourceClassNames = appContext.packageManager
+                        .getPackageArchiveInfo(plugin.absolutePath, PackageManager.GET_META_DATA)
+                        ?.applicationInfo?.metaData?.getString("lnr_web_data_source")
+                        ?.split(";")
+                        ?.filter { it.isNotEmpty() }
+                        ?: emptyList()
+                    try {
+                        webBookDataSourceManager.loadWebDataSourcesFromClassLoader(
+                            classLoader,
+                            pluginInjector,
+                            pluginContext,
+                            scope,
+                            webDataSourceClassNames
+                        )
+                    } catch (error: Throwable) {
+                        runCatching {
+                            val enabled = enabledPluginsUserData.getOrDefault(emptyList())
+                            if (pluginPackage in enabled) enabledPluginsUserData.set(enabled - pluginPackage)
+                        }.onErr { cleanup -> if (cleanup !== error) error.addSuppressed(cleanup) }
+                        throw error
+                    }
+                    synchronized(loadedPlugins) {
+                        loadedPlugins[pluginPackage] =
+                            LoadedPlugin(pluginContext.id, created, scope)
+                    }
+                    metadata
+                } catch (error: Throwable) {
+                    runCatching { instance?.onUnload() }.onErr { cleanup ->
+                        if (cleanup !== error) error.addSuppressed(
+                            cleanup
+                        )
+                    }
+                    runCatching { scope.close() }
+                        .onErr { cleanup -> if (cleanup !== error) error.addSuppressed(cleanup) }
+                    throw error
+                }
             }
-
-            mutableLoadedPluginMap[pluginPackage] = instance
-            return@andThen Ok(pair.first)
         }.onErr { error ->
             Log.e(
                 TAG,
@@ -471,7 +543,7 @@ class PluginManager @Inject constructor(
     suspend fun deletePlugin(packageName: String) {
         unloadPlugin(packageName)
         getPluginDir(packageName).deleteRecursively()
-        mutableAllPluginMetadataList.removeAll { it.packageName == packageName }
+        allPluginList.removeAll { it.packageName == packageName }
     }
 
     private fun getPluginMetadata(
@@ -530,11 +602,13 @@ class PluginManager @Inject constructor(
 
     @Composable
     fun PluginContent(packageName: String, paddingValues: PaddingValues) {
-        loadedPluginMap[packageName]?.PageContent(paddingValues)
+        val plugin = synchronized(loadedPlugins) { loadedPlugins[packageName]?.instance }
+        plugin?.PageContent(paddingValues)
     }
 
     fun NavEntryScope.onBuildNavHost() {
-        loadedPluginMap.values.forEach {
+        val plugins = synchronized(loadedPlugins) { loadedPlugins.values.map { it.instance } }
+        plugins.forEach {
             with(it) {
                 onBuildNavHost()
             }

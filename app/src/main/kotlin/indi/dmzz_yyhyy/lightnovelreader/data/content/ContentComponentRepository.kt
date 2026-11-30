@@ -1,6 +1,7 @@
 package indi.dmzz_yyhyy.lightnovelreader.data.content
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Modifier
 import indi.dmzz_yyhyy.lightnovelreader.data.content.component.ErrorContentComponentData
 import indi.dmzz_yyhyy.lightnovelreader.data.content.component.ErrorContentComponentRender
@@ -16,6 +17,8 @@ import io.nightfish.lightnovelreader.api.content.component.data.ImageComponentDa
 import io.nightfish.lightnovelreader.api.content.component.data.ParagraphComponentData
 import io.nightfish.lightnovelreader.api.content.component.render.AbstractContentComponentRender
 import io.nightfish.lightnovelreader.api.identifier.Identifier
+import io.nightfish.lightnovelreader.api.plugin.PluginScope
+import io.nightfish.lightnovelreader.api.text.ComponentProcessor
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -32,14 +35,33 @@ class ContentComponentRepository @Inject constructor(
         const val TAG = "ContentComponentRepository"
     }
 
-    private val serializeMutableMap =
-        mutableMapOf<String, ComponentDataJsonElementSerializer<out AbstractContentComponentData>>()
-    val serializeMap get() = serializeMutableMap.toMap()
-    private val renderMutableMap =
-        mutableMapOf<String, AbstractContentComponentRender<*, *>>()
-    private val dataKClassMutableMap =
-        mutableMapOf<String, KClass<out AbstractContentComponentData>>()
-    val dataKClassMap get() = dataKClassMutableMap.toMap()
+    private class Registration(
+        val owner: PluginScope?,
+        val render: AbstractContentComponentRender<*, *>,
+        val dataClass: KClass<out AbstractContentComponentData>,
+        val serializer: ComponentDataJsonElementSerializer<out AbstractContentComponentData>
+    )
+
+    private val lock = Any()
+    private val components = mutableStateMapOf<String, Registration>()
+    private fun activeComponents() = synchronized(lock) {
+        components.filterValues { it.owner?.isActive != false }
+    }
+
+    private fun findComponent(id: String) = synchronized(lock) {
+        components[id]?.takeIf { it.owner?.isActive != false }
+    }
+
+    val serializeMap get() = activeComponents().mapValues { it.value.serializer }
+
+    fun createProcessor(content: JsonObject): ComponentProcessor {
+        val snapshot = activeComponents()
+        return ComponentProcessor(
+            snapshot.mapValues { it.value.serializer },
+            snapshot.mapValues { it.value.dataClass },
+            content
+        )
+    }
 
     fun getContentDataListFromJson(jsonObject: JsonObject): List<AbstractContentComponentData> =
         jsonObject["components"]
@@ -54,7 +76,7 @@ class ContentComponentRepository @Inject constructor(
                     ?: return@map ErrorContentComponentData("component id not found")
                 val data = component["data"]?.jsonObject
                     ?: return@map ErrorContentComponentData("component data not found\nid=$id")
-                val serializer = serializeMutableMap[id]
+                val serializer = findComponent(id)?.serializer
                     ?: return@map ErrorContentComponentData("component data serializer not found\nid=$id")
                 return@map serializer.fromJsonElement(data)
             } ?: listOf(ErrorContentComponentData("error to load components from json"))
@@ -64,55 +86,73 @@ class ContentComponentRepository @Inject constructor(
     }
 
     override val registrar = object : Registrar {
-        override fun id(id: Identifier.ContentComponent) =
-            RegisterBuilder(
-                pluginInjectorProvider,
-                serializeMutableMap,
-                renderMutableMap,
-                dataKClassMutableMap,
-                id
-            )
+        override fun id(id: Identifier.ContentComponent) = RegisterBuilder(id, null) { clazz ->
+            pluginInjectorProvider.value!!.provide(clazz)
+        }
     }
 
-    class RegisterBuilder(
-        private val pluginInjectorProvider: PluginInjectorProvider,
-        private val serializerMap: MutableMap<String, ComponentDataJsonElementSerializer<out AbstractContentComponentData>>,
-        private val renderMap: MutableMap<String, AbstractContentComponentRender<*, *>>,
-        private val dataKClassMap: MutableMap<String, KClass<out AbstractContentComponentData>>,
-        val id: Identifier.ContentComponent
+    fun scoped(
+        scope: PluginScope,
+        createRender: (Class<*>) -> AbstractContentComponentRender<*, *>?
+    ): ContentComponentRepositoryApi = object : ContentComponentRepositoryApi {
+        override val registrar = object : ContentComponentRepositoryApi.Registrar {
+            override fun id(id: Identifier.ContentComponent): ContentComponentRepositoryApi.RegisterBuilder =
+                RegisterBuilder(id, scope, createRender)
+        }
+    }
+
+    private fun removeScope(scope: PluginScope) {
+        synchronized(lock) { components.values.removeAll { it.owner === scope } }
+    }
+
+    inner class RegisterBuilder(
+        val id: Identifier.ContentComponent,
+        private val scope: PluginScope?,
+        private val createRender: (Class<*>) -> AbstractContentComponentRender<*, *>?
     ) : ContentComponentRepositoryApi.RegisterBuilder {
-        var componentRender: (() -> AbstractContentComponentRender<*, *>?)? = null
-        var componentDataKClass: KClass<out AbstractContentComponentData>? = null
-        var serializer: ComponentDataJsonElementSerializer<out AbstractContentComponentData>? = null
+        private var componentRender: (() -> AbstractContentComponentRender<*, *>?)? = null
+        private var componentDataKClass: KClass<out AbstractContentComponentData>? = null
+        private var serializer: ComponentDataJsonElementSerializer<out AbstractContentComponentData>? =
+            null
 
         override fun <Render, Data> component(
             value: KClass<Render>
         ): ContentComponentRepositoryApi.RegisterBuilder
                 where Render : AbstractContentComponentRender<Render, Data>,
                       Data : AbstractContentComponentData {
-            this.componentRender = {
-                pluginInjectorProvider.value!!.provide<Render>(value.java)
-            }
+            componentRender = { createRender(value.java) }
             return this
         }
 
         override fun data(value: KClass<out AbstractContentComponentData>): RegisterBuilder {
-            this.componentDataKClass = value
+            componentDataKClass = value
             return this
         }
 
         override fun serializer(value: ComponentDataJsonElementSerializer<out AbstractContentComponentData>): RegisterBuilder {
-            this.serializer = value
+            serializer = value
             return this
         }
 
         override fun register() {
-            if (componentRender == null || componentDataKClass == null || serializer == null) throw Error(
+            if (scope == null) registerComponent() else {
+                scope.register(
+                    this@ContentComponentRepository,
+                    { removeScope(scope) }) { registerComponent() }
+            }
+        }
+
+        private fun registerComponent() {
+            val renderFactory = componentRender
+            val dataClass = componentDataKClass
+            val dataSerializer = serializer
+            if (renderFactory == null || dataClass == null || dataSerializer == null) throw Error(
                 "builder missing parameters"
             )
-            renderMap[id.toString()] = componentRender!!.invoke() ?: return
-            dataKClassMap[id.toString()] = componentDataKClass!!
-            serializerMap[id.toString()] = serializer!!
+            val render = renderFactory() ?: return
+            synchronized(lock) {
+                components[id.toString()] = Registration(scope, render, dataClass, dataSerializer)
+            }
         }
     }
 
@@ -137,26 +177,26 @@ class ContentComponentRepository @Inject constructor(
         orientation: WriteMode,
         componentData: AbstractContentComponentData
     ) {
-        if (componentData.id.toString() !in renderMutableMap) return
-        getRender(componentData).ContentAny(
-            modifier,
-            orientation,
-            componentData
-        )
+        val registration = findComponent(componentData.id.toString()) ?: return
+        renderFor(registration, componentData).ContentAny(modifier, orientation, componentData)
     }
 
     override fun getRender(componentData: AbstractContentComponentData): AbstractContentComponentRender<*, *> {
         val id = componentData.id.toString()
-        val render = checkNotNull(renderMutableMap[id]) {
+        val registration = checkNotNull(findComponent(id)) {
             "Component renderer not registered: $id"
         }
-        val dataClass = checkNotNull(dataKClassMutableMap[id]) {
-            "Component data type not registered: $id"
+        return renderFor(registration, componentData)
+    }
+
+    private fun renderFor(
+        registration: Registration,
+        componentData: AbstractContentComponentData
+    ): AbstractContentComponentRender<*, *> {
+        require(registration.dataClass.isInstance(componentData)) {
+            "Component ${componentData.id} expects ${registration.dataClass.qualifiedName}, got ${componentData::class.qualifiedName}"
         }
-        require(dataClass.isInstance(componentData)) {
-            "Component $id expects ${dataClass.qualifiedName}, got ${componentData::class.qualifiedName}"
-        }
-        return render
+        return registration.render
     }
 
     fun initRegister() {

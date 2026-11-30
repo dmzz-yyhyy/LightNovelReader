@@ -11,7 +11,7 @@ import io.nightfish.lightnovelreader.api.identifier.Identifier
 
 @TypeConverters(ListConverter::class)
 @Entity(tableName = "volume")
-@BackupTable(BackupGroup.CACHE, "book_id", "book")
+@BackupTable(BackupGroup.CACHE, "book_id", Identifier.Book.TYPE)
 data class VolumeEntity(
     @ColumnInfo(name = "book_id")
     val bookId: Identifier.Book,

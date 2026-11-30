@@ -4,11 +4,13 @@ import io.nightfish.lightnovelreader.api.content.component.ComponentDataJsonElem
 import io.nightfish.lightnovelreader.api.content.component.data.AbstractContentComponentData
 import io.nightfish.lightnovelreader.api.content.component.render.AbstractContentComponentRender
 import io.nightfish.lightnovelreader.api.identifier.Identifier
+import io.nightfish.lightnovelreader.api.plugin.PluginScope
 import kotlin.reflect.KClass
 
 /**
  * 内容组件注册接口
  * 提供自定义内容组件的注册能力
+ * 插件中注入的实例绑定当前[PluginScope]，关闭时撤销其注册项
  *
  * @since Api 2
  */

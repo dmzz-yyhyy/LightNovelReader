@@ -7,6 +7,7 @@ import indi.dmzz_yyhyy.lightnovelreader.data.web.proxy.ProxyWebBookDataSource
 import io.nightfish.lightnovelreader.api.web.WebBookDataSource
 
 class MutableWebDataSourceProvider : WebBookDataSourceProvider {
+    @Volatile
     private var _value: ProxyWebBookDataSource = ProxyPriorityWebBookDataSource(EmptyWebDataSource)
     override val value: ProxyWebBookDataSource
         get() = _value
