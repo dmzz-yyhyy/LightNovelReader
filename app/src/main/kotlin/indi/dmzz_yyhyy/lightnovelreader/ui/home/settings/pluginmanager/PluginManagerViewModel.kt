@@ -17,6 +17,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
@@ -29,7 +32,7 @@ class PluginManagerViewModel @Inject constructor(
 
     private val enabledPluginUserData =
         userDataRepository.userData(UserDataPath.Plugin.EnabledPlugins)
-    private val disenabledPlugin = mutableSetOf<String>()
+    private val settingsChanges = Mutex()
     val enabledPluginFlow = enabledPluginUserData.getFlowWithDefault(emptyList())
 
     val pluginList: List<PluginMetadata> = pluginManager.allPluginList
@@ -42,14 +45,15 @@ class PluginManagerViewModel @Inject constructor(
     val snackbarFlow = _snackbarFlow.asSharedFlow()
 
     fun onClickEnabledSwitch(pluginInfo: PluginMetadata) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val currentList = enabledPluginUserData.getOrDefault(emptyList())
-            if (currentList.contains(pluginInfo.packageName)) {
-                enabledPluginUserData.set(currentList - pluginInfo.packageName)
-                disenabledPlugin.add(pluginInfo.packageName)
-            } else {
-                enabledPluginUserData.set(currentList + pluginInfo.packageName)
-                disenabledPlugin.remove(pluginInfo.packageName)
+        viewModelScope.launch {
+            settingsChanges.withLock {
+                withContext(Dispatchers.IO) {
+                    val current = enabledPluginUserData.getOrDefault(emptyList())
+                    val packageName = pluginInfo.packageName
+                    enabledPluginUserData.set(
+                        if (packageName in current) current - packageName else current + packageName
+                    )
+                }
             }
         }
     }
@@ -74,9 +78,9 @@ class PluginManagerViewModel @Inject constructor(
     fun getPluginFile(packageName: String): File =
         pluginManager.getPluginFile(pluginManager.getPluginDir(packageName))
 
-    fun unloadAllDisenablePlugin() {
-        for (packageName in disenabledPlugin) {
-            pluginManager.loadedPluginMap[packageName]?.onUnload()
+    suspend fun unloadDisabledPlugins() {
+        settingsChanges.withLock {
+            withContext(Dispatchers.IO) { pluginManager.unloadDisabledPlugins() }
         }
     }
 

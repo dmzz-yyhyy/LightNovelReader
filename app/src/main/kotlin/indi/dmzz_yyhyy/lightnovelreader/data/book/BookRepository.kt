@@ -194,6 +194,6 @@ class BookRepository @Inject constructor(
         return true
     }
 
-    override fun progressBookTagClick(tag: String) =
+    override fun progressBookTagClick(tag: Identifier.Tag) =
         webBookDataSource.progressBookTagClick(tag)
 }

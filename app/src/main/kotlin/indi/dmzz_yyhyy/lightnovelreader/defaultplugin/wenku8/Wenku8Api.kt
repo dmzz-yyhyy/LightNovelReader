@@ -12,7 +12,6 @@ import com.github.michaelbull.result.runCatching
 import indi.dmzz_yyhyy.lightnovelreader.defaultplugin.wenku8.book.BookRequestDispatcher
 import indi.dmzz_yyhyy.lightnovelreader.defaultplugin.wenku8.explore.Wenku8ExplorePageProvider
 import indi.dmzz_yyhyy.lightnovelreader.utils.ImageUtils
-import indi.dmzz_yyhyy.lightnovelreader.utils.ofId
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpRequestRetry
@@ -37,6 +36,8 @@ import io.nightfish.lightnovelreader.api.book.WordCount
 import io.nightfish.lightnovelreader.api.content.component.data.ImageComponentData
 import io.nightfish.lightnovelreader.api.error.WebRequestError
 import io.nightfish.lightnovelreader.api.identifier.Identifier
+import io.nightfish.lightnovelreader.api.plugin.PluginScope
+import io.nightfish.lightnovelreader.api.tag.TagRegistrar
 import io.nightfish.lightnovelreader.api.util.Cache
 import io.nightfish.lightnovelreader.api.web.WebBookDataSource
 import io.nightfish.lightnovelreader.api.web.WebDataSource
@@ -45,8 +46,8 @@ import io.nightfish.lightnovelreader.api.web.search.SearchProvider
 import io.nightfish.lightnovelreader.ktor.browser.BrowserRequest
 import io.nightfish.lightnovelreader.ktor.browser.WebViewBrowserSession
 import io.nightfish.lightnovelreader.ktor.browser.browserResponseDecoders
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -77,19 +78,11 @@ import kotlin.time.Duration.Companion.seconds
     "Wenku8",
     "LightNovelReader for wenku8.net"
 )
-class Wenku8Api(context: Context) : WebBookDataSource {
-    private val tagList = listOf(
-        "校园", "青春", "恋爱", "治愈", "群像",
-        "竞技", "音乐", "美食", "旅行", "欢乐向",
-        "经营", "职场", "斗智", "脑洞", "宅文化",
-        "穿越", "奇幻", "魔法", "异能", "战斗",
-        "科幻", "机战", "战争", "冒险", "龙傲天",
-        "悬疑", "犯罪", "复仇", "黑暗", "猎奇",
-        "惊悚", "间谍", "末日", "游戏", "大逃杀",
-        "青梅竹马", "妹妹", "女儿", "JK", "JC",
-        "大小姐", "性转", "伪娘", "人外",
-        "后宫", "百合", "耽美", "NTR", "女性视角"
-    )
+class Wenku8Api(
+    context: Context,
+    tagRegistrar: TagRegistrar,
+    private val pluginScope: PluginScope
+) : WebBookDataSource {
     @Suppress("PropertyName")
     val StripConnectionHeader = createClientPlugin("StripConnectionHeader") {
         onRequest { request, _ ->
@@ -137,15 +130,17 @@ class Wenku8Api(context: Context) : WebBookDataSource {
     private val isOffLineStateFlow = MutableStateFlow(false)
     private val dateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
     private val requestLimiter = Semaphore(3)
-    private var coroutineScope: CoroutineScope = CoroutineScope(Dispatchers.IO)
+    private var pollingJob: Job? = null
     private val titleRegex = Regex("(.*) ?[(（](.*)[)）] ?$")
     override val cache = Cache(
         timeout = 2 * 60 * 60 * 1000
     )
     override val permits = 5
 
+    @Synchronized
     override fun onLoad() {
-        coroutineScope.launch {
+        if (pollingJob?.isActive == true) return
+        pollingJob = pluginScope.coroutineScope.launch(Dispatchers.IO) {
             while (currentCoroutineContext().isActive) {
                 offLine = isOffLine()
                 isOffLineStateFlow.emit(offLine)
@@ -226,7 +221,12 @@ class Wenku8Api(context: Context) : WebBookDataSource {
         )
     }
 
-    override val id = "Wenku8".ofId(Identifier::DataSource)
+    override val id = Wenku8Tags.source
+
+    init {
+        pluginScope.onClose { ktorClient.close() }
+        Wenku8Tags.register(tagRegistrar)
+    }
 
     override suspend fun getBookInformation(id: Identifier.Book) =
         bookRequestDispatcher.getBookInformation(id.id)
@@ -241,8 +241,8 @@ class Wenku8Api(context: Context) : WebBookDataSource {
     override val explorePageProvider: ExplorePageProvider = Wenku8ExplorePageProvider(host, this)
 
 
-    override fun progressBookTagClick(tag: String) =
-        if (tag in tagList) Route.Main.Explore.Expanded(tag) else null
+    override fun progressBookTagClick(tag: Identifier.Tag) =
+        Wenku8Tags.sourceName(tag)?.let { Route.Main.Explore.Expanded(it) }
 
     override suspend fun getCoverUriInVolume(
         bookId: Identifier.Book,
@@ -306,8 +306,10 @@ class Wenku8Api(context: Context) : WebBookDataSource {
                             ?.split(":")?.getOrNull(1) ?: "",
                         description = element.selectFirst("div > div:nth-child(2) > p:nth-child(5)")
                             ?.text()?.replace("简介:", "") ?: "",
-                        tags = element.selectFirst("div > div:nth-child(2) > p:nth-child(4) > span")
-                            ?.text()?.split(" ") ?: emptyList(),
+                        tags = Wenku8Tags.fromNames(
+                            element.selectFirst("div > div:nth-child(2) > p:nth-child(4) > span")
+                                ?.text()?.split(" ").orEmpty()
+                        ),
                         publishingHouse = element.selectFirst("div > div:nth-child(2) > p:nth-child(2)")
                             ?.text()?.split("/")?.getOrNull(1)
                             ?.split(":")?.getOrNull(1) ?: "",

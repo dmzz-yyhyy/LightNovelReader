@@ -8,7 +8,10 @@ import indi.dmzz_yyhyy.lightnovelreader.data.content.ContentComponentRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.image.ImageTransPostProcessingManager
 import indi.dmzz_yyhyy.lightnovelreader.data.local.LocalBookDataSource
 import indi.dmzz_yyhyy.lightnovelreader.data.local.room.dao.UserDataDao
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.HostPluginScope
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.TopActivityProvider
+import indi.dmzz_yyhyy.lightnovelreader.data.tag.HostTagManager
+import indi.dmzz_yyhyy.lightnovelreader.data.tag.TagRegistry
 import indi.dmzz_yyhyy.lightnovelreader.data.text.TextProcessingRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.userdata.UserDataRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.web.WebBookDataSourceManager
@@ -16,9 +19,14 @@ import io.nightfish.lightnovelreader.api.book.BookRepositoryApi
 import io.nightfish.lightnovelreader.api.book.LocalBookDataSourceApi
 import io.nightfish.lightnovelreader.api.bookshelf.BookshelfRepositoryApi
 import io.nightfish.lightnovelreader.api.content.ContentComponentRepositoryApi
+import io.nightfish.lightnovelreader.api.identifier.Identifier
+import io.nightfish.lightnovelreader.api.identifier.IdentifierRegistrar
 import io.nightfish.lightnovelreader.api.image.ImageTransPostProcessingManagerApi
 import io.nightfish.lightnovelreader.api.plugin.LightNovelReaderPlugin
 import io.nightfish.lightnovelreader.api.plugin.PluginContext
+import io.nightfish.lightnovelreader.api.plugin.PluginScope
+import io.nightfish.lightnovelreader.api.tag.TagManager
+import io.nightfish.lightnovelreader.api.tag.TagRegistrar
 import io.nightfish.lightnovelreader.api.text.TextProcessingRepositoryApi
 import io.nightfish.lightnovelreader.api.ui.ActivityProviderApi
 import io.nightfish.lightnovelreader.api.userdata.UserDataDaoApi
@@ -33,14 +41,16 @@ class PluginInjector @Inject constructor(
     @field:ApplicationContext appContext: Context,
     userDataDataDao: UserDataDao,
     userDataRepository: UserDataRepository,
-    webBookDataSourceManager: WebBookDataSourceManager,
-    textProcessingRepository: TextProcessingRepository,
+    private val webBookDataSourceManager: WebBookDataSourceManager,
+    private val textProcessingRepository: TextProcessingRepository,
     bookshelfRepository: BookshelfRepository,
     localBookDataSource: LocalBookDataSource,
     bookRepository: BookRepository,
-    contentComponentRepository: ContentComponentRepository,
-    imageTransPostProcessingManager: ImageTransPostProcessingManager,
-    topActivityProvider: TopActivityProvider
+    private val contentComponentRepository: ContentComponentRepository,
+    private val imageTransPostProcessingManager: ImageTransPostProcessingManager,
+    topActivityProvider: TopActivityProvider,
+    tagManager: HostTagManager,
+    private val tagRegistry: TagRegistry
 ) {
     val injectMap = mapOf(
         Context::class.java to appContext,
@@ -53,7 +63,8 @@ class PluginInjector @Inject constructor(
         BookshelfRepositoryApi::class.java to bookshelfRepository,
         ContentComponentRepositoryApi::class.java to contentComponentRepository,
         ImageTransPostProcessingManagerApi::class.java to imageTransPostProcessingManager,
-        ActivityProviderApi::class.java to topActivityProvider
+        ActivityProviderApi::class.java to topActivityProvider,
+        TagManager::class.java to tagManager
     )
 
     init {
@@ -86,9 +97,33 @@ class PluginInjector @Inject constructor(
         return null
     }
 
-    fun providePlugin(clazz: Class<*>, pluginContext: PluginContext): LightNovelReaderPlugin? {
-        return provide(clazz, injectMap.toMutableMap().apply {
-            put(PluginContext::class.java, pluginContext)
-        })
+    fun <T> provideScoped(
+        clazz: Class<*>,
+        scope: HostPluginScope,
+        pluginContext: PluginContext? = null
+    ): T? {
+        val scoped = injectMap + mapOf(
+            PluginScope::class.java to scope,
+            TagRegistrar::class.java to tagRegistry.registrar(scope),
+            IdentifierRegistrar::class.java to Identifier.registrar(scope),
+            TextProcessingRepositoryApi::class.java to textProcessingRepository.scoped(scope),
+            ImageTransPostProcessingManagerApi::class.java to imageTransPostProcessingManager.scoped(
+                scope
+            ),
+            WebBookDataSourceManagerApi::class.java to webBookDataSourceManager.scoped(scope),
+            ContentComponentRepositoryApi::class.java to contentComponentRepository.scoped(scope) { render ->
+                provideScoped(render, scope, pluginContext)
+            }
+        )
+        return provide(
+            clazz,
+            if (pluginContext == null) scoped else scoped + (PluginContext::class.java to pluginContext)
+        )
     }
+
+    fun providePlugin(
+        clazz: Class<*>,
+        pluginContext: PluginContext,
+        scope: HostPluginScope
+    ): LightNovelReaderPlugin? = provideScoped(clazz, scope, pluginContext)
 }

@@ -196,6 +196,7 @@ fun NavEntryScope.bookDetailDestination() {
             },
             requestAddBookToBookshelf = navigator::navigateToAddBookToBookshelfDialog,
             onClickTag = { viewModel.onClickTag(it)?.let(navigator::navigate) },
+            getTagName = { viewModel.tagManager.getName(it) },
             onClickCover = navigator::navigateToImageViewerDialog,
             onClickMarkAsRead = {
                 navigator.navigateToMarkAllChaptersAsReadDialog(bookId)

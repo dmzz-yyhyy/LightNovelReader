@@ -14,6 +14,7 @@ import java.io.File
  *
  * @since Api 2
  */
+@Suppress("unused")
 class PluginContext(
     val packageName: String,
     val namespace: String,
@@ -21,6 +22,13 @@ class PluginContext(
     val pluginFile: File,
     private val assetDir: File
 ) {
+    /**
+     * 由插件命名空间和 APK 包名构成的标识符
+     *
+     * @since Api 4
+     */
+    val id: Identifier.Plugin = Identifier.Plugin(namespace, packageName)
+
     /**
      * 获取插件资源目录中的文件
      *

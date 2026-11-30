@@ -8,7 +8,7 @@ import indi.dmzz_yyhyy.lightnovelreader.data.local.backup.BackupTable
 import io.nightfish.lightnovelreader.api.identifier.Identifier
 
 @Entity(tableName = "formatting_rule")
-@BackupTable(BackupGroup.SETTINGS, "book_id", "book")
+@BackupTable(BackupGroup.SETTINGS, "book_id", Identifier.Book.TYPE)
 data class FormattingRuleEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Int? = null,

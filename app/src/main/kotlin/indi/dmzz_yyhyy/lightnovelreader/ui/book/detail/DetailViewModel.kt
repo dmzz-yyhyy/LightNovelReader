@@ -19,6 +19,7 @@ import indi.dmzz_yyhyy.lightnovelreader.data.book.BookRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.bookshelf.BookshelfRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.download.DownloadProgressRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.download.DownloadType
+import indi.dmzz_yyhyy.lightnovelreader.data.tag.HostTagManager
 import indi.dmzz_yyhyy.lightnovelreader.data.work.ExportBookToEPUBWork
 import io.nightfish.lightnovelreader.api.identifier.Identifier
 import io.nightfish.lightnovelreader.api.web.WebDataSourcePriority
@@ -35,7 +36,8 @@ class DetailViewModel @Inject constructor(
     private val bookRepository: BookRepository,
     private val bookshelfRepository: BookshelfRepository,
     private val downloadProgressRepository: DownloadProgressRepository,
-    private val workManager: WorkManager
+    private val workManager: WorkManager,
+    val tagManager: HostTagManager
 ) : ViewModel() {
     private val _uiState = MutableDetailUiState()
     var exportSettings = ExportSettings()
@@ -131,7 +133,7 @@ class DetailViewModel @Inject constructor(
         return isCachedFlow
     }
 
-    fun onClickTag(tag: String) = bookRepository.progressBookTagClick(tag)
+    fun onClickTag(tag: Identifier.Tag) = bookRepository.progressBookTagClick(tag)
 
 
     fun exportToEpub(uri: Uri, bookId: Identifier.Book, title: String): Flow<WorkInfo?> {
