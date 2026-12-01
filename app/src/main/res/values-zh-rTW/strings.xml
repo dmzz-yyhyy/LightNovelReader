@@ -63,8 +63,8 @@
     <string name="import_merge">合併</string>
     <string name="import_merge_desc">合併進現有資料</string>
     <string name="import_overwrite">覆蓋</string>
-    <string name="import_overwrite_desc">清空所有資料，再匯入選定資料</string>
-    <string name="import_overwrite_warning">「覆蓋」操作會清空本地的所有資料，包括書架、閱讀紀錄、快取和設定項等，無論要匯入的資料是否包含它們。該操作將無法撤銷。</string>
+    <string name="import_overwrite_desc">清除備份裡的資料源資料後再匯入</string>
+    <string name="import_overwrite_warning">「覆蓋」會清除備份裡資料源資料包含未匯出的分類，然後匯入備份。其他資料源將保留。設定及共用規則將合併。此操作無法復原。</string>
     <string name="import_overwrite_confirm">確認覆蓋</string>
     <string name="import_back">返回</string>
     <string name="import_in_progress_title">正在匯入…</string>
@@ -92,6 +92,10 @@
     <string name="reader_custom_font_load_failed">自定義字體載入失敗，恢復為預設字體。</string>
     <string name="reader_custom_background_load_failed">自定義背景載入失敗，恢復為預設背景。</string>
     <string name="reader_first_page">已經是第一頁了</string>
+    <string name="reader_write_mode">文字方向</string>
+    <string name="reader_write_mode_horizontal">水平</string>
+    <string name="reader_write_mode_vertical_rtl">垂直，右到左</string>
+    <string name="reader_write_mode_vertical_ltr">垂直，左到右</string>
     <string name="reader_reached_top">已經到頂了</string>
     <string name="reader_last_page">已經是最後一頁了</string>
     <string name="reader_reached_bottom">已經到底了</string>
@@ -115,6 +119,9 @@
     <string name="local_book_clear_confirm_content">如果您繼續操作，選擇的內容將會刪除並且 %1$s 儲存空間將被釋放。\n你之後可以重新匯入或下載內容。\n此動作無法撤回。</string>
     <string name="confirm_exit">確認退出？</string>
     <string name="hint_unsaved_changes_will_be_lost">若您現在退出，未儲存的變更將會遺失。</string>
+    <string name="explore_scroll_for_more_empty">此頁沒有符合的結果。滾動以載入下一頁。</string>
+    <string name="explore_scroll_for_more">滾動以載入下一頁</string>
+    <string name="reading_stats_load_failed">閱讀統計載入失敗</string>
     <!-- Snackbar Hints -->
     <string name="cache_book_started">開始快取：%1$s</string>
     <string name="cache_book_running">此書正在快取中</string>
@@ -341,6 +348,14 @@
     <string name="search_no_results">找不到內容</string>
     <string name="search_no_results_desc">檢查拼字，或換個關鍵字再試</string>
     <string name="search_results_title">\"%1$s\" 的搜尋結果 (%2$d%3$s)</string>
+    <string name="explore_search_hint">搜尋書本</string>
+    <string name="explore_search_scope">搜尋範圍</string>
+    <string name="explore_search_by_title">以標題搜尋</string>
+    <string name="explore_search_by_author">以作者搜尋</string>
+    <string name="explore_search_title_hint">輸入一個書名</string>
+    <string name="explore_search_author_hint">輸入一個作者名稱</string>
+    <string name="explore_search_settings">搜尋設定</string>
+    <string name="explore_search_results">「%1$s」的搜尋結果</string>
     <string name="explore_search_history">搜尋歷史</string>
     <string name="start_reading">開始閱讀</string>
     <string name="continue_reading">繼續閱讀</string>
@@ -406,8 +421,8 @@
     <string name="log_source">日誌來源</string>
     <string name="log_clear">刪除所有暫存日誌 Logs</string>
     <string name="log_clear_desc">清除應用程式快取時，這些暫存日誌也將被刪除</string>
-    <string name="log_auto_scroll">自動捲動</string>
-    <string name="log_word_wrap">自動換行</string>
+    <string name="log_auto_scroll">自動滾動</string>
+    <string name="log_word_wrap">文字換行</string>
     <string name="log_shared">分享的日誌</string>
     <string name="log_crash">App 當機</string>
     <string name="log_empty_list">空日誌列表</string>
@@ -426,12 +441,43 @@
     <string name="heatmap_indicator_less">少</string>
     <string name="heatmap_indicator_more">多 (%d+)</string>
     <string name="stats_no_records">沒有記錄</string>
-    <string name="stats_reading_sessions">閱讀會話</string>
+    <string name="stats_reading_sessions">閱讀記錄</string>
     <string name="cached">已快取</string>
     <string name="cached_false">未快取</string>
     <string name="unit_hours">&#160;小時&#160;</string>
     <string name="unit_minutes">&#160;分鐘&#160;</string>
     <string name="unit_seconds">&#160;秒</string>
+    <string name="back_to_today">回到今日</string>
+    <string name="stats_day_title">單日</string>
+    <string name="stats_week_title">週</string>
+    <string name="stats_month_title">月</string>
+    <string name="stats_year_title">年</string>
+    <string name="total">總共</string>
+    <string name="stats_trend">趨勢</string>
+    <string name="stats_average_mark_text">平均</string>
+    <string name="stats_average">平均</string>
+    <string name="stats_trend_change">變化</string>
+    <string name="duration_short_minutes">%d分鐘</string>
+    <string name="duration_short_hours">%s小時</string>
+    <string name="stats_no_records_day">該日無閱讀紀錄</string>
+    <string name="stats_no_records_yet">沒有閱讀記錄</string>
+    <plurals name="stats_n_reads">
+        <item quantity="other">%d次閱讀</item>
+    </plurals>
+    <plurals name="stats_n_days">
+        <item quantity="other">%d日</item>
+    </plurals>
+    <string name="stats_total_reading_time">總閱讀時長</string>
+    <string name="stats_since_date">自 %s 開始</string>
+    <string name="stats_average_all_days">平均（全部）</string>
+    <string name="stats_longest_day">最久之日</string>
+    <string name="stats_current_streak">目前連續</string>
+    <string name="stats_longest_streak">最久連續</string>
+    <string name="stats_books_read">讀過的書本</string>
+    <string name="stats_distribution">時間分佈</string>
+    <string name="stats_by_hour">小時分佈</string>
+    <string name="stats_by_weekday">週分佈</string>
+    <string name="stats_most_read">閱讀時數排行</string>
     <string name="book_rules">書本規則</string>
     <string name="detail_info_stats_content">%1$s 字\n共計 %2$d 卷, %3$d 章節</string>
     <string name="mark_all_read_desc">將這本書截至目前的所有章節標為已讀。後續更新的章節將不受影響。</string>
@@ -680,5 +726,4 @@
     <string name="settings_text_indent">文字縮排</string>
     <string name="settings_line_height">行高</string>
     <string name="retry">重試</string>
-    <string name="stats_trend_change">變化</string>
 </resources>
