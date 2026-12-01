@@ -240,7 +240,7 @@ fun BookshelfReorderContent(
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.drag_indicator_24px),
-                                        contentDescription = stringResource(R.string.bookshelf_adjust_order),
+                                        contentDescription = "drag",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -352,7 +352,7 @@ fun BookshelfListReorderContent(
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.edit_square_24px),
-                                contentDescription = stringResource(R.string.bookshelf_adjust_bookshelf_order),
+                                contentDescription = "edit",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -369,7 +369,7 @@ fun BookshelfListReorderContent(
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.drag_indicator_24px),
-                                contentDescription = stringResource(R.string.bookshelf_adjust_bookshelf_order),
+                                contentDescription = "drag",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }

@@ -109,7 +109,7 @@ fun StatsTrendSection(
     }
 
     Column(Modifier.padding(horizontal = 18.dp)) {
-        StatsSectionTitle(stringResource(R.string.trend))
+        StatsSectionTitle(stringResource(R.string.stats_trend))
         StatsPanel {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 TrendMode.entries.forEachIndexed { index, item ->
@@ -131,7 +131,7 @@ fun StatsTrendSection(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.arrow_back_24px),
-                        contentDescription = stringResource(R.string.previous_period)
+                        contentDescription = "previous"
                     )
                 }
                 Text(
@@ -146,7 +146,7 @@ fun StatsTrendSection(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.arrow_forward_24px),
-                        contentDescription = stringResource(R.string.next_period)
+                        contentDescription = "next"
                     )
                 }
             }
@@ -157,12 +157,12 @@ fun StatsTrendSection(
                     modifier = Modifier.weight(15f)
                 )
                 TrendStat(
-                    label = stringResource(R.string.average),
+                    label = stringResource(R.string.stats_average),
                     value = if (average < 1f) "—" else formatMinutes(average.roundToInt()),
                     modifier = Modifier.weight(15f)
                 )
                 TrendStat(
-                    label = stringResource(R.string.trend_change),
+                    label = stringResource(R.string.stats_trend_change),
                     value = delta?.let { "${if (it >= 0) "↑" else "↓"} ${abs(it * 100).roundToInt()}%" } ?: "—",
                     modifier = Modifier.weight(10f),
                     valueColor = when {

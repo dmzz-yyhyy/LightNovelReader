@@ -341,7 +341,7 @@
     <string name="search_no_results">未搜索到内容</string>
     <string name="search_no_results_desc">检查拼写，或换一个关键词重试</string>
     <string name="search_results_title">\"%1$s\" 的搜索结果 (%2$d%3$s)</string>
-    <string name="search_history">搜索历史</string>
+    <string name="explore_search_history">搜索历史</string>
     <string name="start_reading">开始阅读</string>
     <string name="continue_reading">继续阅读</string>
     <string name="resume_last_reading">继续上次阅读</string>
@@ -406,8 +406,8 @@
     <string name="log_source">日志来源</string>
     <string name="log_clear">删除所有临时日志</string>
     <string name="log_clear_desc">清除应用缓存时，这些临时日志也将被删除</string>
-    <string name="auto_scroll">自动滚动</string>
-    <string name="word_wrap">自动换行</string>
+    <string name="log_auto_scroll">自动滚动</string>
+    <string name="log_word_wrap">自动换行</string>
     <string name="log_shared">分享的日志</string>
     <string name="log_crash">App 崩溃</string>
     <string name="log_empty_list">空日志列表</string>
@@ -418,15 +418,15 @@
     <string name="detail_info_updated_on">更新</string>
     <string name="detail_info_tags">标签</string>
     <string name="detail_info_stats">统计</string>
-    <string name="calendar">日历</string>
+    <string name="stats_calendar">日历</string>
     <string name="activity_collections">已收藏</string>
     <plurals name="n_books">
         <item quantity="other">%d 本书</item>
     </plurals>
     <string name="heatmap_indicator_less">少</string>
     <string name="heatmap_indicator_more">多 (%d+)</string>
-    <string name="no_records">没有记录</string>
-    <string name="reading_sessions">阅读会话</string>
+    <string name="stats_no_records">没有记录</string>
+    <string name="stats_reading_sessions">阅读会话</string>
     <string name="cached">已缓存</string>
     <string name="cached_false">未缓存</string>
     <string name="unit_hours">&#160;小时&#160;</string>
@@ -449,7 +449,7 @@
     <string name="rule_match">匹配内容</string>
     <string name="rule_replacement">替换为</string>
     <string name="rule_is_regex">使用正则匹配</string>
-    <string name="edit_rule">编辑规则</string>
+    <string name="rule_edit">编辑规则</string>
     <string name="text_field_required">此字段是必填项。</string>
     <string name="load_failed">加载失败</string>
     <string name="error_book_title">未知内容</string>
@@ -686,5 +686,5 @@
     <string name="settings_text_indent">首行缩进</string>
     <string name="settings_line_height">行高度</string>
     <string name="retry">重试</string>
-    <string name="trend_change">变化</string>
+    <string name="stats_trend_change">变化</string>
 </resources>
