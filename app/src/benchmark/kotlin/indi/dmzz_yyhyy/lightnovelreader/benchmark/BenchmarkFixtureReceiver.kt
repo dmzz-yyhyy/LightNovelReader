@@ -22,6 +22,7 @@ import indi.dmzz_yyhyy.lightnovelreader.data.local.room.entity.UserReadingDataEn
 import indi.dmzz_yyhyy.lightnovelreader.data.local.room.entity.UserDataEntity
 import indi.dmzz_yyhyy.lightnovelreader.data.local.room.entity.VolumeEntity
 import indi.dmzz_yyhyy.lightnovelreader.data.statistics.Count
+import indi.dmzz_yyhyy.lightnovelreader.defaultplugin.wenku8.Wenku8Tags
 import io.nightfish.lightnovelreader.api.book.WordCount
 import io.nightfish.lightnovelreader.api.content.builder.ContentBuilder
 import io.nightfish.lightnovelreader.api.content.builder.paragraph
@@ -218,6 +219,21 @@ class BenchmarkFixtureReceiver : BroadcastReceiver() {
                         "reemit=SUCCEEDED"
                     }
 
+                    "indi.dmzz_yyhyy.lightnovelreader.benchmark.VERIFY_PLUGIN_SCOPE_OWNERSHIP" -> {
+                        runBlocking { verifyPluginScopeOwnership(context) }
+                        "scope=OWNERSHIP_VERIFIED"
+                    }
+
+                    "indi.dmzz_yyhyy.lightnovelreader.benchmark.VERIFY_PLUGIN_SCOPE_RESOURCES" -> {
+                        runBlocking { verifyPluginScopeResources() }
+                        "scope=RESOURCES_VERIFIED"
+                    }
+
+                    "indi.dmzz_yyhyy.lightnovelreader.benchmark.VERIFY_TAGS" -> {
+                        runBlocking { verifyTags(context) }
+                        "tags=VERIFIED"
+                    }
+
                     ACTION_REPORT_PROGRESS -> {
                         val progress = runBlocking {
                             LightNovelReaderDatabase.getInstance(context)
@@ -390,7 +406,7 @@ class BenchmarkFixtureReceiver : BroadcastReceiver() {
             coverUri = Uri.EMPTY,
             author = "Benchmark Author",
             description = "Local content used to exercise every book and reader workflow without network access.",
-            tags = listOf("Benchmark", "Local", "Automation"),
+            tags = Wenku8Tags.fromNames(listOf("Benchmark", "Local", "Automation")),
             publishingHouse = "Benchmark Press",
             wordCount = WordCount(12_345),
             lastUpdated = now.minusDays(1),
@@ -405,7 +421,7 @@ class BenchmarkFixtureReceiver : BroadcastReceiver() {
                 coverUri = Uri.EMPTY,
                 author = "Second Benchmark Author",
                 description = "A second local book used to prove that chapters and progress do not leak between books.",
-                tags = listOf("Benchmark", "Progress"),
+                tags = Wenku8Tags.fromNames(listOf("Benchmark", "Progress")),
                 publishingHouse = "Benchmark Press",
                 wordCount = WordCount(9_876),
                 lastUpdated = now.minusDays(2),

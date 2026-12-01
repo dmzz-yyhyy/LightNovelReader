@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import io.nightfish.lightnovelreader.api.identifier.Identifier
 
 /**
  * LightNovelReader 插件接口
@@ -13,6 +14,13 @@ import androidx.navigation3.runtime.NavKey
  * @since Api 2
  */
 interface LightNovelReaderPlugin {
+    /**
+     * 插件所属的标签列表
+     *
+     * @since Api 4
+     */
+    val tags: List<Identifier.Tag> get() = emptyList()
+
     /**
      * 插件被加载时回调
      *

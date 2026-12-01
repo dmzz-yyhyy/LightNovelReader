@@ -37,12 +37,14 @@ import indi.dmzz_yyhyy.lightnovelreader.data.book.volumeChapterCountText
 import indi.dmzz_yyhyy.lightnovelreader.utils.formatDate
 import io.nightfish.lightnovelreader.api.book.BookInformation
 import io.nightfish.lightnovelreader.api.book.BookVolumes
+import io.nightfish.lightnovelreader.api.identifier.Identifier
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun BookInfoBottomSheet(
     bookInformation: BookInformation,
+    getTagName: @Composable (Identifier.Tag) -> String,
     bookVolumes: BookVolumes? = null,
     sheetState: SheetState,
     onDismissRequest: () -> Unit,
@@ -174,9 +176,10 @@ fun BookInfoBottomSheet(
                 icon = painterResource(R.drawable.autorenew_24px)
             )
 
+            val tagNames = bookInformation.tags.map { getTagName(it) }
             InfoItem(
                 title = stringResource(R.string.detail_info_tags),
-                content = bookInformation.tags.joinToString(separator = "，"),
+                content = tagNames.joinToString("，"),
                 titleStyle = titleStyle,
                 contentStyle = contentStyle,
                 icon = painterResource(R.drawable.tag_24px)

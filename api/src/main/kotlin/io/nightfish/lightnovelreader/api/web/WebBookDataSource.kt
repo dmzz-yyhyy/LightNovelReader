@@ -47,6 +47,13 @@ interface WebBookDataSource {
     val id: Identifier.DataSource
 
     /**
+     * 数据源所属的标签列表
+     *
+     * @since Api 4
+     */
+    val tags: List<Identifier.Tag> get() = emptyList()
+
+    /**
      * 当数据源被加载时调用
      *
      * @since Api 2
@@ -145,12 +152,12 @@ interface WebBookDataSource {
     /**
      * 用于处理书本tag的点击跳转事件
      *
-     * @param tag 被点击的tag内容
+     * @param tag 被点击的标签标识符
      * @return 由宿主应用打开的 Navigation 3 路由或 `null`
      *
      * @since Api 4
      */
-    fun progressBookTagClick(tag: String): NavKey? = null
+    fun progressBookTagClick(tag: Identifier.Tag): NavKey? = null
 
     /**
      * 根据卷获取该卷封面的Uri, 用于EPUB分卷导出

@@ -17,8 +17,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import indi.dmzz_yyhyy.lightnovelreader.ui.navigation.Navigator
-import indi.dmzz_yyhyy.lightnovelreader.ui.navigation.NavEntryScope
 import indi.dmzz_yyhyy.lightnovelreader.R
 import indi.dmzz_yyhyy.lightnovelreader.ui.LocalNavigator
 import indi.dmzz_yyhyy.lightnovelreader.ui.dialog.navigateToPluginInstallerDialog
@@ -27,12 +25,15 @@ import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.pluginmanager.applist.n
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.pluginmanager.applist.settingsPluginAppListDestination
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.pluginmanager.detail.navigateToSettingsPluginManagerDetailDestination
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.pluginmanager.detail.settingsPluginManagerDetailDestination
+import indi.dmzz_yyhyy.lightnovelreader.ui.navigation.NavEntryScope
+import indi.dmzz_yyhyy.lightnovelreader.ui.navigation.Navigator
 import indi.dmzz_yyhyy.lightnovelreader.utils.LocalSnackbarHost
 import indi.dmzz_yyhyy.lightnovelreader.utils.activityHiltViewModel
 import indi.dmzz_yyhyy.lightnovelreader.utils.restart
 import indi.dmzz_yyhyy.lightnovelreader.utils.showSnackbar
 import indi.dmzz_yyhyy.lightnovelreader.utils.uriLauncher
 import io.nightfish.lightnovelreader.api.Route
+import kotlinx.coroutines.launch
 
 fun NavEntryScope.settingsPluginManagerNavigation() {
     settingsPluginManagerHomeDestination()
@@ -104,8 +105,10 @@ fun NavEntryScope.settingsPluginManagerHomeDestination() {
                     actionLabel = restartString
                 ) {
                     if (it == SnackbarResult.ActionPerformed) {
-                        viewModel.unloadAllDisenablePlugin()
-                        restart(context)
+                        coroutineScope.launch {
+                            viewModel.unloadDisabledPlugins()
+                            restart(context)
+                        }
                     }
                 }
             },

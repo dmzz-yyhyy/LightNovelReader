@@ -40,7 +40,7 @@ interface PriorityWebBookDataSource {
 
     val imageHeader: Map<String, String>
 
-    fun progressBookTagClick(tag: String): NavKey?
+    fun progressBookTagClick(tag: Identifier.Tag): NavKey?
 
     suspend fun getCoverUriInVolume(
         bookId: Identifier.Book,

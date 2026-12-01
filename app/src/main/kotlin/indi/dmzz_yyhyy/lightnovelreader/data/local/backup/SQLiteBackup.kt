@@ -106,12 +106,12 @@ class SQLiteBackup(private val context: Context, private val database: LightNove
                                             val owner =
                                                 Identifier.parse(row.getAsString(table.scopeColumn))
                                             val selected = when (table.scopeType) {
-                                                "datasource" -> {
+                                                Identifier.DataSource.TYPE -> {
                                                     require(owner is Identifier.DataSource); owner.sourceNamespace == shelf.id.namespace
                                                 }
 
-                                                "bookshelf" -> owner == shelf.id
-                                                "book" -> owner in shelf.allBookIds
+                                                Identifier.Bookshelf.TYPE -> owner == shelf.id
+                                                Identifier.Book.TYPE -> owner in shelf.allBookIds
                                                 else -> error("Missing bookshelf export ownership for ${table.name}")
                                             }
                                             if (!selected) continue

@@ -1,6 +1,7 @@
 package indi.dmzz_yyhyy.lightnovelreader.defaultplugin.wenku8.explore
 
 import indi.dmzz_yyhyy.lightnovelreader.defaultplugin.wenku8.Wenku8Api
+import indi.dmzz_yyhyy.lightnovelreader.defaultplugin.wenku8.Wenku8Tags
 import indi.dmzz_yyhyy.lightnovelreader.defaultplugin.wenku8.explore.expanedpage.HomeBookExpandPageDataSource
 import io.nightfish.lightnovelreader.api.web.explore.AbstractDefaultExplorePageProvider
 import java.net.URLEncoder
@@ -11,18 +12,6 @@ class Wenku8ExplorePageProvider(
 ) : AbstractDefaultExplorePageProvider() {
     private val tagQueryOptions =
         mapOf("default" to "", "updated" to "", "popular" to "&v=1", "animated" to "&v=3")
-    private val tagList = listOf(
-        "校园", "青春", "恋爱", "治愈", "群像",
-        "竞技", "音乐", "美食", "旅行", "欢乐向",
-        "经营", "职场", "斗智", "脑洞", "宅文化",
-        "穿越", "奇幻", "魔法", "异能", "战斗",
-        "科幻", "机战", "战争", "冒险", "龙傲天",
-        "悬疑", "犯罪", "复仇", "黑暗", "猎奇",
-        "惊悚", "间谍", "末日", "游戏", "大逃杀",
-        "青梅竹马", "妹妹", "女儿", "JK", "JC",
-        "大小姐", "性转", "伪娘", "人外",
-        "后宫", "百合", "耽美", "NTR", "女性视角"
-    )
 
     init {
         registerTapPage(Wenku8HomeExploreTapPage(host, wenku8Api))
@@ -68,7 +57,7 @@ class Wenku8ExplorePageProvider(
                 )
             )
         }
-        tagList.forEach { tag ->
+        Wenku8Tags.names.forEach { tag ->
             registerExpandedPage(
                 id = tag,
                 page = HomeBookExpandPageDataSource(

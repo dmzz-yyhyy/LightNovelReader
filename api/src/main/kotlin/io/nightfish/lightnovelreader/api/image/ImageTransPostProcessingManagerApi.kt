@@ -1,9 +1,11 @@
 package io.nightfish.lightnovelreader.api.image
 
 import io.nightfish.lightnovelreader.api.identifier.Identifier
+import io.nightfish.lightnovelreader.api.plugin.PluginScope
 
 /**
  * 图片后处理管道管理器
+ * 插件中注入的实例绑定当前[PluginScope]，关闭时撤销其注册项
  *
  * @since Api 4
  */

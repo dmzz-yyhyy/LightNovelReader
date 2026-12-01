@@ -1,7 +1,7 @@
 package io.nightfish.lightnovelreader.api.identifier
 
 import android.os.Parcelable
-import io.nightfish.lightnovelreader.api.identifier.Identifier.Companion.register
+import io.nightfish.lightnovelreader.api.plugin.PluginScope
 import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * 带有类型与命名空间的标识符
  * 字符串格式为 type:namespace:id, 数据源所属数据使用 插件命名空间.数据源id 作为命名空间
- * 插件可继承[Custom]并通过[register]注册自定义类型的解析方式
+ * 插件可继承[Custom]并通过[IdentifierRegistrar]注册自定义类型的解析方式
  *
  * @since Api 4
  */
@@ -33,9 +33,9 @@ sealed class Identifier : Parcelable {
      */
     protected fun validate() {
         require(type.matches(Regex("[A-Za-z0-9_-]+"))) { "Invalid identifier type: $type" }
-        require(namespace.matches(Regex("[A-Za-z0-9_.-]+")) || type == "book" && namespace == "*" && id == "*") { "Invalid namespace: $namespace" }
+        require(namespace.matches(Regex("[A-Za-z0-9_.-]+")) || type == Book.TYPE && namespace == "*" && id == "*") { "Invalid namespace: $namespace" }
         require(id.isNotEmpty()) { "Identifier id must not be empty" }
-        require(type != "datasource" || id.none { it == '.' || it == ':' || it == ',' }) { "Datasource id must not contain '.', ':' or ','" }
+        require(type != DataSource.TYPE || id.none { it == '.' || it == ':' || it == ',' }) { "Datasource id must not contain '.', ':' or ','" }
     }
 
     /**
@@ -79,7 +79,13 @@ sealed class Identifier : Parcelable {
     @Parcelize
     @Serializable(Book.Serializer::class)
     class Book(override val namespace: String, override val id: String) : Identifier() {
-        override val type: String get() = "book"
+        override val type: String get() = TYPE
+
+        /** 书本标识符的公共定义 @since Api 4 */
+        companion object {
+            /** 书本标识符的类型 @since Api 4 */
+            const val TYPE = "book"
+        }
 
         init {
             validate()
@@ -87,6 +93,34 @@ sealed class Identifier : Parcelable {
 
         /** 标识符的类型校验序列化器 @since Api 4 */
         object Serializer : KSerializer<Book> by TypedIdentifierSerializer(Book::class.java)
+    }
+
+    /**
+     * 标签标识符
+     * 命名空间为 c 时表示通用标签
+     *
+     * @property namespace 标签所属的命名空间
+     * @property id 命名空间内的唯一标识
+     *
+     * @since Api 4
+     */
+    @Parcelize
+    @Serializable(Tag.Serializer::class)
+    class Tag(override val namespace: String, override val id: String) : Identifier() {
+        override val type: String get() = TYPE
+
+        /** 标签标识符的公共定义 @since Api 4 */
+        companion object {
+            /** 标签标识符的类型 @since Api 4 */
+            const val TYPE = "tag"
+        }
+
+        init {
+            validate()
+        }
+
+        /** 标识符的类型校验序列化器 @since Api 4 */
+        object Serializer : KSerializer<Tag> by TypedIdentifierSerializer(Tag::class.java)
     }
 
     /**
@@ -100,7 +134,13 @@ sealed class Identifier : Parcelable {
     @Parcelize
     @Serializable(Chapter.Serializer::class)
     class Chapter(override val namespace: String, override val id: String) : Identifier() {
-        override val type: String get() = "chapter"
+        override val type: String get() = TYPE
+
+        /** 章节标识符的公共定义 @since Api 4 */
+        companion object {
+            /** 章节标识符的类型 @since Api 4 */
+            const val TYPE = "chapter"
+        }
 
         init {
             validate()
@@ -121,7 +161,13 @@ sealed class Identifier : Parcelable {
     @Parcelize
     @Serializable(Volume.Serializer::class)
     class Volume(override val namespace: String, override val id: String) : Identifier() {
-        override val type: String get() = "volume"
+        override val type: String get() = TYPE
+
+        /** 卷标识符的公共定义 @since Api 4 */
+        companion object {
+            /** 卷标识符的类型 @since Api 4 */
+            const val TYPE = "volume"
+        }
 
         init {
             validate()
@@ -142,7 +188,13 @@ sealed class Identifier : Parcelable {
     @Parcelize
     @Serializable(Bookshelf.Serializer::class)
     class Bookshelf(override val namespace: String, override val id: String) : Identifier() {
-        override val type: String get() = "bookshelf"
+        override val type: String get() = TYPE
+
+        /** 书架标识符的公共定义 @since Api 4 */
+        companion object {
+            /** 书架标识符的类型 @since Api 4 */
+            const val TYPE = "bookshelf"
+        }
 
         init {
             validate()
@@ -164,7 +216,13 @@ sealed class Identifier : Parcelable {
     @Parcelize
     @Serializable(DataSource.Serializer::class)
     class DataSource(override val namespace: String, override val id: String) : Identifier() {
-        override val type: String get() = "datasource"
+        override val type: String get() = TYPE
+
+        /** 数据源标识符的公共定义 @since Api 4 */
+        companion object {
+            /** 数据源标识符的类型 @since Api 4 */
+            const val TYPE = "datasource"
+        }
 
         init {
             validate()
@@ -209,7 +267,13 @@ sealed class Identifier : Parcelable {
     @Parcelize
     @Serializable(SettingPath.Serializer::class)
     class SettingPath(override val namespace: String, override val id: String) : Identifier() {
-        override val type: String get() = "setting_path"
+        override val type: String get() = TYPE
+
+        /** 设置路径标识符的公共定义 @since Api 4 */
+        companion object {
+            /** 设置路径标识符的类型 @since Api 4 */
+            const val TYPE = "setting_path"
+        }
 
         init {
             validate()
@@ -231,7 +295,13 @@ sealed class Identifier : Parcelable {
     @Parcelize
     @Serializable(ContentComponent.Serializer::class)
     class ContentComponent(override val namespace: String, override val id: String) : Identifier() {
-        override val type: String get() = "content_component"
+        override val type: String get() = TYPE
+
+        /** 内容组件标识符的公共定义 @since Api 4 */
+        companion object {
+            /** 内容组件标识符的类型 @since Api 4 */
+            const val TYPE = "content_component"
+        }
 
         init {
             validate()
@@ -253,7 +323,13 @@ sealed class Identifier : Parcelable {
     @Parcelize
     @Serializable(TextProcessor.Serializer::class)
     class TextProcessor(override val namespace: String, override val id: String) : Identifier() {
-        override val type: String get() = "text_processor"
+        override val type: String get() = TYPE
+
+        /** 文本处理器标识符的公共定义 @since Api 4 */
+        companion object {
+            /** 文本处理器标识符的类型 @since Api 4 */
+            const val TYPE = "text_processor"
+        }
 
         init {
             validate()
@@ -275,7 +351,13 @@ sealed class Identifier : Parcelable {
     @Parcelize
     @Serializable(ImagePipeline.Serializer::class)
     class ImagePipeline(override val namespace: String, override val id: String) : Identifier() {
-        override val type: String get() = "image_pipeline"
+        override val type: String get() = TYPE
+
+        /** 图片处理管线标识符的公共定义 @since Api 4 */
+        companion object {
+            /** 图片处理管线标识符的类型 @since Api 4 */
+            const val TYPE = "image_pipeline"
+        }
 
         init {
             validate()
@@ -298,7 +380,13 @@ sealed class Identifier : Parcelable {
     @Serializable(ImageTransformation.Serializer::class)
     class ImageTransformation(override val namespace: String, override val id: String) :
         Identifier() {
-        override val type: String get() = "image_transformation"
+        override val type: String get() = TYPE
+
+        /** 图片变换标识符的公共定义 @since Api 4 */
+        companion object {
+            /** 图片变换标识符的类型 @since Api 4 */
+            const val TYPE = "image_transformation"
+        }
 
         init {
             validate()
@@ -320,7 +408,13 @@ sealed class Identifier : Parcelable {
     @Parcelize
     @Serializable(Plugin.Serializer::class)
     class Plugin(override val namespace: String, override val id: String) : Identifier() {
-        override val type: String get() = "plugin"
+        override val type: String get() = TYPE
+
+        /** 插件标识符的公共定义 @since Api 4 */
+        companion object {
+            /** 插件标识符的类型 @since Api 4 */
+            const val TYPE = "plugin"
+        }
 
         init {
             validate()
@@ -359,40 +453,50 @@ sealed class Identifier : Parcelable {
         /** 宿主软件的命名空间 @since Api 4 */
         const val HOST_NAMESPACE = "lightnovelreader"
 
-        private val factories: ConcurrentHashMap<String, (String, String) -> Identifier> =
-            ConcurrentHashMap(
-                mapOf(
-                    "book" to ::Book,
-                    "chapter" to ::Chapter,
-                    "volume" to ::Volume,
-                    "bookshelf" to ::Bookshelf,
-                    "datasource" to ::DataSource,
-                    "setting_path" to ::SettingPath,
-                    "content_component" to ::ContentComponent,
-                    "text_processor" to ::TextProcessor,
-                    "image_pipeline" to ::ImagePipeline,
-                    "image_transformation" to ::ImageTransformation,
-                    "plugin" to ::Plugin
-                )
-            )
+        private data class Factory(
+            val owner: PluginScope?,
+            val create: (String, String) -> Identifier
+        )
+
+        private val factories: ConcurrentHashMap<String, Factory> = ConcurrentHashMap(
+            mapOf(
+                Book.TYPE to ::Book,
+                Tag.TYPE to ::Tag,
+                Chapter.TYPE to ::Chapter,
+                Volume.TYPE to ::Volume,
+                Bookshelf.TYPE to ::Bookshelf,
+                DataSource.TYPE to ::DataSource,
+                SettingPath.TYPE to ::SettingPath,
+                ContentComponent.TYPE to ::ContentComponent,
+                TextProcessor.TYPE to ::TextProcessor,
+                ImagePipeline.TYPE to ::ImagePipeline,
+                ImageTransformation.TYPE to ::ImageTransformation,
+                Plugin.TYPE to ::Plugin
+            ).mapValues { Factory(null, it.value) }
+        )
 
         /**
-         * 注册插件自定义标识符的解析工厂
-         * 已存在的类型不允许重复注册, 工厂必须保留传入的命名空间与 id
+         * 创建绑定指定作用域的标识符注册接口
+         * 作用域关闭后撤销其自定义工厂，内置类型始终保留
          *
-         * @param type 自定义类型字符串
-         * @param factory 接收命名空间与 id 并创建自定义标识符的函数
+         * @param scope 注册项所属的作用域
+         * @return 绑定该作用域的注册接口
          *
          * @since Api 4
          */
-        fun register(type: String, factory: (String, String) -> Custom) {
-            require(type.matches(Regex("[A-Za-z0-9_-]+"))) { "Invalid identifier type: $type" }
-            require(
-                factories.putIfAbsent(
-                    type,
-                    factory
-                ) == null
-            ) { "Identifier type already registered: $type" }
+        fun registrar(scope: PluginScope): IdentifierRegistrar = object : IdentifierRegistrar {
+            override fun register(type: String, factory: (String, String) -> Custom) {
+                scope.register(factories, {
+                    factories.forEach { (key, value) ->
+                        if (value.owner === scope) factories.remove(key, value)
+                    }
+                }) {
+                    require(type.matches(Regex("[A-Za-z0-9_-]+"))) { "Invalid identifier type: $type" }
+                    require(factories.putIfAbsent(type, Factory(scope, factory)) == null) {
+                        "Identifier type already registered: $type"
+                    }
+                }
+            }
         }
 
         /**
@@ -424,7 +528,8 @@ sealed class Identifier : Parcelable {
             val parts = value.split(':', limit = 3)
             require(parts.size == 3) { "Expected type:namespace:id: $value" }
             val (type, namespace, id) = parts
-            val result = factories[type]?.invoke(namespace, id) ?: Custom(type, namespace, id)
+            val factory = factories[type]?.takeIf { it.owner?.isActive != false }
+            val result = factory?.create?.invoke(namespace, id) ?: Custom(type, namespace, id)
             require(result.type == type && result.namespace == namespace && result.id == id) { "Identifier factory changed identity: $value" }
             return result
         }

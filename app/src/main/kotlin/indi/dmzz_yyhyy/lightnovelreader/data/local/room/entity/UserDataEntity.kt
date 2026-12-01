@@ -10,7 +10,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 
 @Entity(tableName = "user_data")
-@BackupTable(BackupGroup.USER_DATA, "id", "setting_path")
+@BackupTable(BackupGroup.USER_DATA, "id", Identifier.SettingPath.TYPE)
 data class UserDataEntity(@PrimaryKey val id: Identifier.SettingPath, val value: String) :
     Mergeable<UserDataEntity> {
     init {
