@@ -14,7 +14,7 @@ import java.time.LocalDateTime
  * @property coverUri 书本封面的[Uri], 当为[Uri.EMPTY]时则显示为软件默认封面
  * @property author 书本作者
  * @property description 书本简介
- * @property tags 书本的标签列表
+ * @property tags 书本所属的标签标识符列表
  * @property publishingHouse 书本出版社
  * @property wordCount 书本字数信息
  * @property lastUpdated 书本最后更新时间
@@ -30,7 +30,7 @@ data class BookInformation(
     val coverUri: Uri = Uri.EMPTY,
     val author: String,
     val description: String,
-    val tags: List<String> = emptyList(),
+    val tags: List<Identifier.Tag> = emptyList(),
     val publishingHouse: String,
     val wordCount: WordCount,
     val lastUpdated: LocalDateTime,

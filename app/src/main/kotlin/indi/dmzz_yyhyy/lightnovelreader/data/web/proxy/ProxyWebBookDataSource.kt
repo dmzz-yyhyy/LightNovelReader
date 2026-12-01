@@ -15,7 +15,7 @@ interface ProxyWebBookDataSource : PriorityWebBookDataSource {
     override fun onLoad() = origin.onLoad()
     override val imageHeader get() = origin.imageHeader
     override fun progressBookTagClick(
-        tag: String
+        tag: Identifier.Tag
     ) = origin.progressBookTagClick(tag)
 
     override suspend fun isOffLine() = origin.isOffLine()

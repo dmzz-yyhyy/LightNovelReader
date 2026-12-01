@@ -6,6 +6,12 @@ import kotlinx.serialization.json.Json
 
 object ListConverter {
     @TypeConverter
+    fun tagListToString(value: List<Identifier.Tag>): String = Json.encodeToString(value)
+
+    @TypeConverter
+    fun stringToTagList(value: String): List<Identifier.Tag> = Json.decodeFromString(value)
+
+    @TypeConverter
     fun bookListToString(value: List<Identifier.Book>): String = Json.encodeToString(value)
     @TypeConverter
     fun stringToBookList(value: String): List<Identifier.Book> = Json.decodeFromString(value)

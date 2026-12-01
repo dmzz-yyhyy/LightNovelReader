@@ -17,7 +17,7 @@ import java.time.LocalTime
     primaryKeys = ["book_id", "date"],
     indices = [Index(value = ["date"])]
 )
-@BackupTable(BackupGroup.READING, "book_id", "book")
+@BackupTable(BackupGroup.READING, "book_id", Identifier.Book.TYPE)
 data class BookRecordEntity(
     @ColumnInfo(name = "book_id")
     val bookId: Identifier.Book,

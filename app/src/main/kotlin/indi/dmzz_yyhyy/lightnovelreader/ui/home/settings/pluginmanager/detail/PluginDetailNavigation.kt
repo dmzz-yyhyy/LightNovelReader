@@ -9,17 +9,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import indi.dmzz_yyhyy.lightnovelreader.ui.navigation.Navigator
-import indi.dmzz_yyhyy.lightnovelreader.ui.navigation.NavEntryScope
 import indi.dmzz_yyhyy.lightnovelreader.R
 import indi.dmzz_yyhyy.lightnovelreader.ui.LocalNavigator
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.pluginmanager.PluginManagerViewModel
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.pluginmanager.PluginSignatureDialog
+import indi.dmzz_yyhyy.lightnovelreader.ui.navigation.NavEntryScope
+import indi.dmzz_yyhyy.lightnovelreader.ui.navigation.Navigator
 import indi.dmzz_yyhyy.lightnovelreader.utils.LocalSnackbarHost
 import indi.dmzz_yyhyy.lightnovelreader.utils.activityHiltViewModel
 import indi.dmzz_yyhyy.lightnovelreader.utils.restart
 import indi.dmzz_yyhyy.lightnovelreader.utils.showSnackbar
 import io.nightfish.lightnovelreader.api.Route
+import kotlinx.coroutines.launch
 
 fun NavEntryScope.settingsPluginManagerDetailDestination() {
     entry<Route.Main.Settings.PluginManager.Detail> { navBackStackEntry ->
@@ -50,8 +51,10 @@ fun NavEntryScope.settingsPluginManagerDetailDestination() {
                     actionLabel = restartString
                 ) {
                     if (it == SnackbarResult.ActionPerformed) {
-                        viewModel.unloadAllDisenablePlugin()
-                        restart(context)
+                        coroutineScope.launch {
+                            viewModel.unloadDisabledPlugins()
+                            restart(context)
+                        }
                     }
                 }
             },

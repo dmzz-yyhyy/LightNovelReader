@@ -113,9 +113,9 @@ import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.textformatting.rules.na
 import indi.dmzz_yyhyy.lightnovelreader.utils.DefaultBookCoverRenderer
 import indi.dmzz_yyhyy.lightnovelreader.utils.LocalClaimSnackbarHost
 import indi.dmzz_yyhyy.lightnovelreader.utils.LocalSnackbarHost
-import indi.dmzz_yyhyy.lightnovelreader.utils.formatDate
 import indi.dmzz_yyhyy.lightnovelreader.utils.fadeInOnce
 import indi.dmzz_yyhyy.lightnovelreader.utils.fadingEdge
+import indi.dmzz_yyhyy.lightnovelreader.utils.formatDate
 import indi.dmzz_yyhyy.lightnovelreader.utils.isScrollingUp
 import io.nightfish.lightnovelreader.api.book.BookInformation
 import io.nightfish.lightnovelreader.api.book.ChapterInformation
@@ -137,7 +137,8 @@ fun DetailScreen(
     onClickContinueReading: () -> Unit,
     cacheBook: (Identifier.Book) -> Unit,
     requestAddBookToBookshelf: (Identifier.Book) -> Unit,
-    onClickTag: (String) -> Unit,
+    onClickTag: (Identifier.Tag) -> Unit,
+    getTagName: @Composable (Identifier.Tag) -> String,
     onClickCover: (Uri) -> Unit,
     onClickMarkAsRead: () -> Unit,
     onRetryBookInformation: () -> Unit,
@@ -290,6 +291,7 @@ fun DetailScreen(
                         cacheBook = cacheBook,
                         requestAddBookToBookshelf = requestAddBookToBookshelf,
                         onClickTag = onClickTag,
+                        getTagName = getTagName,
                         onClickCover = onClickCover,
                         onClickShowInfo = { showInfoBottomSheet = true },
                         onRetryBookVolumes = onRetryBookVolumes,
@@ -331,6 +333,7 @@ fun DetailScreen(
             uiState.bookInformation?.onOk { bookInformation ->
                 BookInfoBottomSheet(
                     bookInformation = bookInformation,
+                    getTagName = getTagName,
                     bookVolumes = uiState.bookVolumes?.getOr(null),
                     sheetState = infoBottomSheetState,
                     onDismissRequest = { showInfoBottomSheet = false }
@@ -519,7 +522,8 @@ private fun DetailContent(
     onClickChapter: (Identifier.Chapter) -> Unit,
     cacheBook: (Identifier.Book) -> Unit,
     requestAddBookToBookshelf: (Identifier.Book) -> Unit,
-    onClickTag: (String) -> Unit,
+    onClickTag: (Identifier.Tag) -> Unit,
+    getTagName: @Composable (Identifier.Tag) -> String,
     onClickCover: (Uri) -> Unit,
     onClickShowInfo: () -> Unit,
     onRetryBookVolumes: () -> Unit,
@@ -558,7 +562,8 @@ private fun DetailContent(
             TagsBlock(
                 modifier = Modifier.fadeInOnce("tags"),
                 bookInformation = bookInformation,
-                onClickTag = onClickTag
+                onClickTag = onClickTag,
+                getTagName = getTagName
             )
         }
 
@@ -929,7 +934,8 @@ private fun InfoRow(
 private fun TagsBlock(
     modifier: Modifier,
     bookInformation: BookInformation,
-    onClickTag: (String) -> Unit
+    onClickTag: (Identifier.Tag) -> Unit,
+    getTagName: @Composable (Identifier.Tag) -> String
 ) {
     Row(
         modifier = modifier
@@ -948,7 +954,7 @@ private fun TagsBlock(
 
         bookInformation.tags.forEach { tag ->
             SuggestionChip(
-                label = { Text(tag) },
+                label = { Text(getTagName(tag)) },
                 onClick = { onClickTag(tag) }
             )
         }

@@ -18,7 +18,7 @@ import java.time.LocalDateTime
     ChapterReadingProgressMapConverter::class
 )
 @Entity(tableName = "user_reading_data")
-@BackupTable(BackupGroup.READING, "id", "book")
+@BackupTable(BackupGroup.READING, "id", Identifier.Book.TYPE)
 data class UserReadingDataEntity(
     @PrimaryKey
     val id: Identifier.Book,

@@ -13,7 +13,7 @@ import java.time.LocalDateTime
 
 @TypeConverters(LocalDateTimeConverter::class, ListConverter::class)
 @Entity(tableName = "book_shelf_book_metadata")
-@BackupTable(BackupGroup.BOOKSHELF, "id", "book")
+@BackupTable(BackupGroup.BOOKSHELF, "id", Identifier.Book.TYPE)
 data class BookshelfBookMetadataEntity(
     @PrimaryKey
     val id: Identifier.Book,

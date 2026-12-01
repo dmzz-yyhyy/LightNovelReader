@@ -6,6 +6,7 @@ import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.coroutines.coroutineBinding
 import com.github.michaelbull.result.get
 import indi.dmzz_yyhyy.lightnovelreader.defaultplugin.wenku8.Wenku8Api
+import indi.dmzz_yyhyy.lightnovelreader.defaultplugin.wenku8.Wenku8Tags
 import indi.dmzz_yyhyy.lightnovelreader.defaultplugin.wenku8.parseBookPage
 import indi.dmzz_yyhyy.lightnovelreader.defaultplugin.wenku8.redirectedBookId
 import indi.dmzz_yyhyy.lightnovelreader.utils.network.selectFirstXpath
@@ -92,12 +93,13 @@ class Wenku8WebsiteDataSource(
                     .selectFirstXpath("//*[@id=\"content\"]/div[1]/table[2]/tbody/tr/td[2]/span[6]")
                     ?.text()
                     ?: Err(WebRequestError("解析错误", "无法解析该书本的信息(id=$id)")).bind(),
-                tags = soup
-                    .selectFirstXpath("//*[@id=\"content\"]/div[1]/table[2]/tbody/tr/td[2]/span[1]/b")
-                    ?.text()
-                    ?.replace("作品Tags：", "")
-                    ?.split(" ")
-                    ?: Err(WebRequestError("解析错误", "无法解析该书本的信息(id=$id)")).bind(),
+                tags = Wenku8Tags.fromNames(
+                    soup.selectFirstXpath("//*[@id=\"content\"]/div[1]/table[2]/tbody/tr/td[2]/span[1]/b")
+                        ?.text()
+                        ?.replace("作品Tags：", "")
+                        ?.split(" ")
+                        ?: Err(WebRequestError("解析错误", "无法解析该书本的信息(id=$id)")).bind()
+                ),
                 publishingHouse = soup
                     .selectFirstXpath("//*[@id=\"content\"]/div[1]/table[1]/tbody/tr[2]/td[1]")
                     ?.text()
