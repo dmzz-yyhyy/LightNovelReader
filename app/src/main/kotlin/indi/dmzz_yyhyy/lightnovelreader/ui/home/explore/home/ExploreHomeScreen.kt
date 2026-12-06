@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -73,6 +74,7 @@ import indi.dmzz_yyhyy.lightnovelreader.R
 import indi.dmzz_yyhyy.lightnovelreader.ui.LocalAppTheme
 import indi.dmzz_yyhyy.lightnovelreader.ui.components.Cover
 import indi.dmzz_yyhyy.lightnovelreader.ui.components.EmptyPage
+import indi.dmzz_yyhyy.lightnovelreader.ui.components.ErrorPage
 import indi.dmzz_yyhyy.lightnovelreader.ui.components.Loading
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.explore.CustomExploreContent
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.explore.ExploreScreen
@@ -206,6 +208,7 @@ fun ExploreHomeScreen(
                         ) { bookRows ->
                             ExplorePage(
                                 explorePageBooksRawList = bookRows,
+                                loadError = exploreHomeUiState.loadError,
                                 onClickExpand = onClickExpand,
                                 onClickBook = onClickBook,
                                 nestedScrollConnection = enterAlwaysScrollBehavior.nestedScrollConnection,
@@ -272,7 +275,8 @@ fun ExplorePage(
     onClickBook: (Identifier.Book) -> Unit,
     nestedScrollConnection: NestedScrollConnection,
     refresh: () -> Unit,
-    pageKey: Int
+    pageKey: Int,
+    loadError: Throwable? = null
 ) {
     var isRefreshing by rememberSaveable(pageKey) { mutableStateOf(false) }
     val listState = rememberSaveable(pageKey, saver = LazyListState.Saver) { LazyListState() }
@@ -281,7 +285,11 @@ fun ExplorePage(
         (16.sp * 2.2f).toDp()
     }
 
-    LaunchedEffect(pageKey, explorePageBooksRawList.isNotEmpty()) {
+    LaunchedEffect(pageKey, explorePageBooksRawList.isNotEmpty(), loadError) {
+        if (loadError != null) {
+            isRefreshing = false
+            return@LaunchedEffect
+        }
         if (explorePageBooksRawList.isEmpty()) return@LaunchedEffect
         if (!initialScrollApplied || isRefreshing) {
             listState.scrollToItem(0)
@@ -297,22 +305,33 @@ fun ExplorePage(
             refresh()
         },
     ) {
-        Crossfade(
-            targetState = explorePageBooksRawList.isEmpty()
-        ) { isEmpty ->
-            if (isEmpty) {
-                Loading()
-            } else {
-                ExploreRowsList(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .nestedScroll(nestedScrollConnection),
-                    listState = listState,
-                    rows = explorePageBooksRawList,
-                    titleHeight = titleHeight,
-                    onClickExpand = onClickExpand,
-                    onClickBook = onClickBook
-                )
+        if (loadError != null) {
+            LazyColumn(Modifier.fillMaxSize().nestedScroll(nestedScrollConnection)) {
+                item {
+                    ErrorPage(
+                        modifier = Modifier.fillParentMaxSize(),
+                        title = stringResource(R.string.error_data_source_generic),
+                        message = loadError.localizedMessage.orEmpty(),
+                        onRetry = refresh
+                    )
+                }
+            }
+        } else {
+            Crossfade(targetState = explorePageBooksRawList.isEmpty()) { isEmpty ->
+                if (isEmpty) {
+                    Loading()
+                } else {
+                    ExploreRowsList(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .nestedScroll(nestedScrollConnection),
+                        listState = listState,
+                        rows = explorePageBooksRawList,
+                        titleHeight = titleHeight,
+                        onClickExpand = onClickExpand,
+                        onClickBook = onClickBook
+                    )
+                }
             }
         }
     }

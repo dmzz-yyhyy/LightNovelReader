@@ -13,6 +13,13 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
+import com.github.michaelbull.result.Err
+import com.github.michaelbull.result.Ok
+import com.github.michaelbull.result.coroutines.runSuspendCatching
+import com.github.michaelbull.result.flatten
+import com.github.michaelbull.result.fold
+import com.github.michaelbull.result.onErr
+import com.github.michaelbull.result.runCatching
 import dagger.hilt.android.qualifiers.ApplicationContext
 import indi.dmzz_yyhyy.lightnovelreader.BuildConfig
 import indi.dmzz_yyhyy.lightnovelreader.R
@@ -22,6 +29,7 @@ import io.nightfish.lightnovelreader.api.userdata.UserDataPath
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,7 +40,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
-import java.io.FileOutputStream
+import java.io.IOException
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
@@ -83,43 +91,45 @@ class UpdateCheckRepository @Inject constructor(
     fun check() {
         if (checkJob != null && checkJob!!.isActive) return
         checkJob = coroutineScope.launch {
-            var updateChannelKey =
-                userDataRepository.userData(UserDataPath.Settings.App.UpdateChannel)
-                    .get() ?: MenuOptions.UpdateChannelOptions.DEVELOPMENT
-            updateChannelKey = if (updateChannelKey == "CI") {
-                MenuOptions.UpdateChannelOptions.DEVELOPMENT
-            } else updateChannelKey
-            val distributionPlatform =
-                userDataRepository.userData(UserDataPath.Settings.App.DistributionPlatform)
-                    .get() ?: MenuOptions.UpdatePlatformOptions.LnrAPI
-            Log.i(
-                "UpdateChecker",
-                "Checking for updates from $distributionPlatform/$updateChannelKey"
-            )
-            _updatePhase.update { "已请求更新，等待 $distributionPlatform 应答" }
-            try {
-                release =
-                    MenuOptions.UpdatePlatformOptions
-                        .getOptionWithValue(distributionPlatform).value
-                        .getOptionWithValue(updateChannelKey).value
-                        .parser(_updatePhase)
-            } catch (e: Exception) {
-                Log.e("UpdateChecker", "failed to get release")
-                e.printStackTrace()
-                _updatePhase.emit("${formattedNow()} | 失败: ${e.javaClass.simpleName}\n${e.message}")
-            }
-            if (release != null) {
-                if (release!!.version > BuildConfig.VERSION_CODE) {
-                    Log.i("UpdateChecker", "Updates available: ${release!!.versionName}")
-                    _updatePhase.emit("${formattedNow()} | 有可用更新: ${release!!.versionName}")
-                } else {
-                    Log.i("UpdateChecker", "App is up to date (${release!!.versionName})")
-                    _updatePhase.emit("${formattedNow()} | 已是最新 (远程: ${release!!.versionName})")
+            runSuspendCatching {
+                val configuredChannel =
+                    userDataRepository.userData(UserDataPath.Settings.App.UpdateChannel).get()
+                        ?: MenuOptions.UpdateChannelOptions.DEVELOPMENT
+                val channel = if (configuredChannel == "CI") {
+                    MenuOptions.UpdateChannelOptions.DEVELOPMENT
+                } else configuredChannel
+                val platform =
+                    userDataRepository.userData(UserDataPath.Settings.App.DistributionPlatform).get()
+                        ?: MenuOptions.UpdatePlatformOptions.LnrAPI
+                Log.i("UpdateChecker", "Checking for updates from $platform/$channel")
+                _updatePhase.value = context.getString(R.string.app_update_checking_platform, platform)
+
+                MenuOptions.UpdatePlatformOptions
+                    .getOptionWithValue(platform).value
+                    .getOptionWithValue(channel).value
+                    .parser(_updatePhase)
+            }.flatten().fold(
+                success = { checkedRelease ->
+                    val available = checkedRelease.version > BuildConfig.VERSION_CODE
+                    release = checkedRelease
+                    mutableAvailable.value = available
+                    _updatePhase.value = context.getString(
+                        if (available) R.string.app_update_available else R.string.app_update_up_to_date,
+                        formattedNow(),
+                        checkedRelease.versionName
+                    )
+                },
+                failure = { error ->
+                    release = null
+                    mutableAvailable.value = false
+                    Log.e("UpdateChecker", "Failed to check for updates", error)
+                    _updatePhase.value = context.getString(
+                        R.string.app_update_check_failed,
+                        formattedNow(),
+                        error.localizedMessage ?: error.javaClass.simpleName
+                    )
                 }
-            } else {
-                _updatePhase.emit("${formattedNow()} | 失败: 未指定的错误")
-            }
-            mutableAvailable.emit(release != null && release!!.version > BuildConfig.VERSION_CODE)
+            )
         }
     }
 
@@ -129,102 +139,110 @@ class UpdateCheckRepository @Inject constructor(
             Log.e("UpdateChecker", "Didn't find the release because release is null!")
             return
         }
-        if (_isDownloading.value) {
-            Log.w("UpdateChecker", "Download already in progress")
-            return
-        }
-
-        val cacheDir = File(context.cacheDir, "updates").apply { mkdirs() }
-        val apkFile = cacheDir.resolve("LightNovelReader-update.apk").apply {
-            if (exists()) delete()
-        }
-        val tempFile = cacheDir.resolve("LightNovelReader-update.tmp").apply {
-            if (exists()) delete()
-        }
-
         coroutineScope.launch {
-            _isDownloading.emit(true)
-            _downloadProgress.emit(0f)
+            if (!_isDownloading.compareAndSet(false, true)) {
+                Log.w("UpdateChecker", "Download already in progress")
+                return@launch
+            }
+
+            var pendingFile: File? = null
+            var incompleteApk: File? = null
+            var finished = false
+            _downloadProgress.value = 0f
             try {
-                _updatePhase.emit("下载更新中…")
-                createNotificationChannel()
-                showDownloadNotification(0, release.versionName)
+                runSuspendCatching {
+                    _updatePhase.value = context.getString(R.string.app_update_downloading)
+                    createNotificationChannel()
+                    showDownloadNotification(0, release.versionName)
 
-                val client = OkHttpClient.Builder()
-                    .connectTimeout(30, TimeUnit.SECONDS)
-                    .readTimeout(120, TimeUnit.SECONDS)
-                    .build()
+                    val cacheDir = context.cacheDir.resolve("updates")
+                    check(cacheDir.mkdirs() || cacheDir.isDirectory) { "Could not create the updates directory" }
+                    val apkFile = cacheDir.resolve("LightNovelReader-update.apk")
+                    val tempFile = cacheDir.resolve("LightNovelReader-update.tmp")
+                    check(!apkFile.exists() || apkFile.delete()) { "Could not remove the previous APK" }
+                    check(!tempFile.exists() || tempFile.delete()) { "Could not remove the previous temporary update" }
+                    pendingFile = tempFile
+                    incompleteApk = apkFile
 
-                val request = Request.Builder()
-                    .url(release.downloadUrl)
-                    .get()
-                    .build()
+                    val client = OkHttpClient.Builder()
+                        .connectTimeout(30, TimeUnit.SECONDS)
+                        .readTimeout(120, TimeUnit.SECONDS)
+                        .build()
+                    val request = Request.Builder().url(release.downloadUrl).get().build()
 
-                client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        Log.e("UpdateChecker", "Failed to download update: ${response.code}")
-                        _updatePhase.emit("下载失败 (${response.code})")
-                        showDownloadFailedNotification("HTTP ${response.code}")
-                        return@use
-                    }
+                    client.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) {
+                            return@runSuspendCatching Err(IOException("HTTP ${response.code}"))
+                        }
 
-                    response.body.let { body ->
+                        val body = response.body
                         val total = body.contentLength()
-                        val input = body.byteStream()
-                        FileOutputStream(tempFile).use { output ->
-                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                            var bytesCopied = 0L
-                            var bytes = input.read(buffer)
-                            var lastNotificationUpdate = 0L
+                        body.byteStream().use { input ->
+                            tempFile.outputStream().use { output ->
+                                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                                var bytesCopied = 0L
+                                var lastNotificationUpdate = 0L
 
-                            while (bytes >= 0) {
-                                output.write(buffer, 0, bytes)
-                                bytesCopied += bytes
-                                bytes = input.read(buffer)
+                                while (true) {
+                                    ensureActive()
+                                    val bytes = input.read(buffer)
+                                    if (bytes < 0) break
+                                    output.write(buffer, 0, bytes)
+                                    bytesCopied += bytes
 
-                                if (total > 0) {
-                                    val progress = bytesCopied.toFloat() / total.toFloat()
-                                    _downloadProgress.emit(progress)
-                                    val progressPercent = (progress * 100).toInt()
-                                    _updatePhase.emit("下载中... $progressPercent%")
-
-                                    val now = System.currentTimeMillis()
-                                    if (now - lastNotificationUpdate > 500) {
-                                        showDownloadNotification(
-                                            progressPercent,
-                                            release.versionName
+                                    if (total > 0) {
+                                        val progress = bytesCopied.toFloat() / total.toFloat()
+                                        _downloadProgress.value = progress
+                                        val progressPercent = (progress * 100).toInt()
+                                        _updatePhase.value = context.getString(
+                                            R.string.app_update_download_progress, progressPercent
                                         )
-                                        lastNotificationUpdate = now
+
+                                        val now = System.currentTimeMillis()
+                                        if (now - lastNotificationUpdate > 500) {
+                                            showDownloadNotification(progressPercent, release.versionName)
+                                            lastNotificationUpdate = now
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                release.downloadFileProgress?.let { transform ->
-                    _updatePhase.emit("合并更新文件…")
-                    transform(tempFile, apkFile)
-                } ?: tempFile.renameTo(apkFile)
-
-                if (apkFile.exists() && apkFile.length() > 0L) {
-                    _downloadProgress.emit(1f)
-                    _updatePhase.emit("下载完成")
-                    showDownloadCompleteNotification(apkFile)
-                    withContext(Dispatchers.Main) {
-                        installApk(apkFile)
+                    ensureActive()
+                    val transform = release.downloadFileProgress
+                    if (transform != null) {
+                        _updatePhase.value = context.getString(R.string.app_update_merging)
+                        transform(tempFile, apkFile)
+                    } else {
+                        check(tempFile.renameTo(apkFile)) { "Could not move the downloaded APK" }
                     }
-                } else {
-                    Log.e("UpdateChecker", "Downloaded file is empty")
-                    _updatePhase.emit("下载失败 (空文件)")
-                    showDownloadFailedNotification("文件为空")
+                    check(apkFile.isFile && apkFile.length() > 0L) { "Downloaded APK is empty" }
+                    ensureActive()
+                    incompleteApk = null
+                    showDownloadCompleteNotification(apkFile)
+                    withContext(Dispatchers.Main) { installApk(apkFile) }
+                    _downloadProgress.value = 1f
+                    _updatePhase.value = context.getString(R.string.app_update_download_complete)
+                    Ok(Unit)
+                }.flatten().onErr { error ->
+                    Log.e("UpdateChecker", "Update download failed", error)
+                    val reason = error.localizedMessage ?: error.javaClass.simpleName
+                    _updatePhase.value = context.getString(R.string.app_update_download_failed_with_reason, reason)
+                    runSuspendCatching { showDownloadFailedNotification(reason) }
+                        .onErr { Log.w("UpdateChecker", "Could not show the update failure notification", it) }
                 }
-            } catch (e: Exception) {
-                Log.e("UpdateChecker", "Download failed", e)
-                _updatePhase.emit("下载失败 (${e.localizedMessage})")
-                showDownloadFailedNotification(e.localizedMessage ?: "未知错误")
+                finished = true
             } finally {
-                _isDownloading.emit(false)
+                listOfNotNull(pendingFile, incompleteApk).forEach { file ->
+                    runCatching { check(!file.exists() || file.delete()) { "Could not remove ${file.name}" } }
+                        .onErr { Log.w("UpdateChecker", "Could not clean up the update download", it) }
+                }
+                if (!finished) {
+                    runCatching { NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID) }
+                        .onErr { Log.w("UpdateChecker", "Could not remove the update notification", it) }
+                }
+                _isDownloading.value = false
             }
         }
     }
@@ -307,7 +325,7 @@ class UpdateCheckRepository @Inject constructor(
         ) return
         val notification = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.icon_foreground)
-            .setContentTitle("更新下载失败")
+            .setContentTitle(context.getString(R.string.app_update_download_failed))
             .setContentText(reason)
             .setAutoCancel(true)
             .setOngoing(false)

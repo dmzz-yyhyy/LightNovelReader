@@ -2,6 +2,14 @@ package indi.dmzz_yyhyy.lightnovelreader.data.update
 
 import android.util.Log
 import androidx.compose.ui.util.fastFilter
+import com.github.michaelbull.result.Err
+import com.github.michaelbull.result.Ok
+import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.coroutines.runSuspendCatching
+import com.github.michaelbull.result.flatten
+import com.github.michaelbull.result.get
+import com.github.michaelbull.result.getOrElse
+import com.github.michaelbull.result.onErr
 import indi.dmzz_yyhyy.lightnovelreader.utils.md.HtmlToMdUtil
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jsoup.Jsoup
@@ -23,22 +31,12 @@ object GithubParser {
     private const val PROXY_HOST = "https://dgithub.xyz"
     private var host = RAW_HOST
     private fun updateHost(): String {
-        try {
-            Jsoup.connect(host).timeout(1500).get()
-            return host
-        } catch (_: Exception) {
+        for (candidate in listOf(host, RAW_HOST, PROXY_HOST)) {
+            val probe = runSuspendCatching { Jsoup.connect(candidate).timeout(1500).get() }
+                .onErr { Log.w("GithubParser", "GitHub host probe failed for $candidate", it) }
+            if (probe.isOk) return candidate
         }
-        try {
-            Jsoup.connect(RAW_HOST).timeout(1500).get()
-            return RAW_HOST
-        } catch (_: Exception) {
-        }
-        try {
-            Jsoup.connect(PROXY_HOST).timeout(1500).get()
-            return PROXY_HOST
-        } catch (_: Exception) {
-        }
-        try {
+        val address = runSuspendCatching {
             Jsoup
                 .connect("https://gh-proxy.com/raw.githubusercontent.com/frankwuzp/github-host/main/hosts")
                 .ignoreContentType(true)
@@ -53,12 +51,11 @@ object GithubParser {
                 ?.groups
                 ?.get(1)
                 ?.value
-                ?.let { return "http://$it" }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-        return RAW_HOST
+        }.onErr { Log.w("GithubParser", "GitHub hosts lookup failed", it) }.get()
+        return address?.let { "http://$it" } ?: RAW_HOST
     }
+
+    private class MissingReleaseMetadata(message: String) : IOException(message)
 
     class GithubRelease(
         override val version: Int,
@@ -68,113 +65,87 @@ object GithubParser {
         override val downloadFileProgress: ((File, File) -> Unit)? = null
     ) : Release
 
-    private fun progressReleasePage(url: String, updatePhase: MutableStateFlow<String>): Release? {
-        Jsoup
-            .connect(url)
-            .also {
-                if (url.startsWith("http://")) it.header("Host", "github.com")
-            }
-            .get()
-            .let { releaseDocument ->
-                updatePhase.tryEmit("GitHub步骤: 获取apk下载链接")
-                val downloadUrl = releaseDocument
-                    .select("include-fragment")
-                    .fastFilter { it.attr("src").contains("releases") }
-                    .first()
-                    .attr("src")
-                    .replace("https://github.com", host)
-                    .let(Jsoup::connect)
-                    .header("Host", "github.com")
-                    .get()
-                    .select("""a[href^="/dmzz-yyhyy/LightNovelReader/releases/download/"]""")
-                    .map { it.attr("href") }
-                    .firstOrNull { it.endsWith("apk") }
-                    ?.let { "https://gh-proxy.com/github.com$it" } ?: Log.e(
-                    "GithubParser",
-                    "failed to get downloadUrl"
-                ).let { return null }
-                updatePhase.tryEmit("GitHub步骤: 拉取远程分支版本号")
-                val gradle = releaseDocument
-                    .select("""a[href^="/dmzz-yyhyy/LightNovelReader/tree/"]""")
-                    .attr("href")
-                    .replace("/dmzz-yyhyy/LightNovelReader/tree/", "")
-                    .let { "https://gh-proxy.com/raw.githubusercontent.com/dmzz-yyhyy/LightNovelReader/refs/tags/$it/app/build.gradle.kts" }
-                    .let(Jsoup::connect)
-                    .ignoreContentType(true)
-                    .get()
-                    .outputSettings(
-                        Document.OutputSettings()
-                            .prettyPrint(false)
-                            .syntax(Document.OutputSettings.Syntax.xml)
-                    )
-                    .toString()
-                val versionCode =
-                    versionCodeRegex.find(gradle)?.groups?.get(1)?.value?.replace("_", "")?.toInt()
-                        ?: Log.e("GithubParser", "failed to get versionCode").also { return null }
-                val versionName = versionNameRegex.find(gradle)?.groups?.get(1)?.value ?: Log.e(
-                    "GithubParser",
-                    "failed to get versionName"
-                ).also { return null }
-                updatePhase.tryEmit("GitHub步骤: 解析更新日志")
-                val releaseNotes = releaseDocument
-                    .selectFirst("div.markdown-body")
-                    .toString()
-                    .let(HtmlToMdUtil::convertHtml)
-                return GithubRelease(
-                    versionCode,
-                    versionName.toString(),
-                    releaseNotes,
-                    downloadUrl
+    private fun progressReleasePage(url: String, updatePhase: MutableStateFlow<String>): Result<Release, Throwable> =
+        runSuspendCatching {
+            val releaseDocument = Jsoup
+                .connect(url)
+                .also {
+                    if (url.startsWith("http://")) it.header("Host", "github.com")
+                }
+                .get()
+            updatePhase.tryEmit("GitHub步骤: 获取apk下载链接")
+            val downloadUrl = releaseDocument
+                .select("include-fragment")
+                .fastFilter { it.attr("src").contains("releases") }
+                .first()
+                .attr("src")
+                .replace("https://github.com", host)
+                .let(Jsoup::connect)
+                .header("Host", "github.com")
+                .get()
+                .select("""a[href^="/dmzz-yyhyy/LightNovelReader/releases/download/"]""")
+                .map { it.attr("href") }
+                .firstOrNull { it.endsWith("apk") }
+                ?.let { "https://gh-proxy.com/github.com$it" }
+                ?: return@runSuspendCatching Err(MissingReleaseMetadata("GitHub release contains no APK download"))
+            updatePhase.tryEmit("GitHub步骤: 拉取远程分支版本号")
+            val gradle = releaseDocument
+                .select("""a[href^="/dmzz-yyhyy/LightNovelReader/tree/"]""")
+                .attr("href")
+                .replace("/dmzz-yyhyy/LightNovelReader/tree/", "")
+                .let { "https://gh-proxy.com/raw.githubusercontent.com/dmzz-yyhyy/LightNovelReader/refs/tags/$it/app/build.gradle.kts" }
+                .let(Jsoup::connect)
+                .ignoreContentType(true)
+                .get()
+                .outputSettings(
+                    Document.OutputSettings()
+                        .prettyPrint(false)
+                        .syntax(Document.OutputSettings.Syntax.xml)
                 )
-            }
-    }
+                .toString()
+            val versionCode = versionCodeRegex.find(gradle)?.groups?.get(1)?.value?.replace("_", "")?.toInt()
+                ?: return@runSuspendCatching Err(MissingReleaseMetadata("GitHub release is missing a version code"))
+            val versionName = versionNameRegex.find(gradle)?.groups?.get(1)?.value
+                ?: return@runSuspendCatching Err(MissingReleaseMetadata("GitHub release is missing a version name"))
+            updatePhase.tryEmit("GitHub步骤: 解析更新日志")
+            val releaseNotes = releaseDocument.selectFirst("div.markdown-body").toString()
+                .let(HtmlToMdUtil::convertHtml)
+            Ok(GithubRelease(versionCode, versionName, releaseNotes, downloadUrl))
+        }.flatten()
 
-    object ReleaseParser : UpdateParser {
-        private const val URL = "/dmzz-yyhyy/LightNovelReader"
-        override fun parser(updatePhase: MutableStateFlow<String>): Release? {
+    private fun latestRelease(path: String, updatePhase: MutableStateFlow<String>): Result<Release, Throwable> =
+        runSuspendCatching {
             System.setProperty("sun.net.http.allowRestrictedHeaders", "true")
             host = updateHost()
-            return Jsoup
-                .connect(host + URL)
+            val release = Jsoup
+                .connect(host + path)
                 .also {
                     if (host.startsWith("http://")) it.header("Host", "github.com")
                 }
                 .get()
                 .selectFirst("""a[href^="/dmzz-yyhyy/LightNovelReader/releases/tag/"]""")
-                ?.attr("href")
-                .let { host + it }
-                .also { updatePhase.tryEmit("GitHub步骤: 获取最新Release") }
-                .let { progressReleasePage(it, updatePhase) }
-        }
+                ?: return@runSuspendCatching Err(IOException("GitHub page does not contain a release link"))
+            updatePhase.tryEmit("GitHub步骤: 获取最新Release")
+            progressReleasePage(host + release.attr("href"), updatePhase)
+        }.flatten()
+
+    object ReleaseParser : UpdateParser {
+        override fun parser(updatePhase: MutableStateFlow<String>): Result<Release, Throwable> =
+            latestRelease("/dmzz-yyhyy/LightNovelReader", updatePhase)
     }
 
     object DevelopmentParser : UpdateParser {
-        private const val URL = "/dmzz-yyhyy/LightNovelReader/releases"
-        override fun parser(updatePhase: MutableStateFlow<String>): Release? {
-            System.setProperty("sun.net.http.allowRestrictedHeaders", "true")
-            host = updateHost()
-            return Jsoup
-                .connect(host + URL)
-                .also {
-                    if (host.startsWith("http://")) it.header("Host", "github.com")
-                }
-                .get()
-                .selectFirst("""a[href^="/dmzz-yyhyy/LightNovelReader/releases/tag/"]""")
-                ?.attr("href")
-                .also { updatePhase.tryEmit("GitHub步骤: 获取最新Release") }
-                .let { host + it }
-                .let { progressReleasePage(it, updatePhase) }
-        }
+        override fun parser(updatePhase: MutableStateFlow<String>): Result<Release, Throwable> =
+            latestRelease("/dmzz-yyhyy/LightNovelReader/releases", updatePhase)
     }
 
     object CIParser : UpdateParser {
         private const val URL = "/dmzz-yyhyy/LightNovelReader/actions/workflows/marge.yml"
         private val prIdRegex = Regex("Merge pull request #([0-9]*)")
-        override fun parser(updatePhase: MutableStateFlow<String>): Release? {
+        override fun parser(updatePhase: MutableStateFlow<String>): Result<Release, Throwable> = runSuspendCatching {
             System.setProperty("sun.net.http.allowRestrictedHeaders", "true")
             host = updateHost()
             updatePhase.tryEmit("GitHub步骤: 获取最新Release")
-            val downloadUrl: String?
             updatePhase.tryEmit("GitHub步骤: 拉取远程分支版本号")
             val gradle = Jsoup
                 .connect("https://gh-proxy.com/raw.githubusercontent.com/dmzz-yyhyy/LightNovelReader/refs/heads/refactoring/app/build.gradle.kts")
@@ -188,10 +159,10 @@ object GithubParser {
                 .toString()
             val versionCode =
                 versionCodeRegex.find(gradle)?.groups?.get(1)?.value?.replace("_", "")?.toInt()
-                    ?: Log.e("GithubParser", "failed to get versionCode").also { return null }
+                    ?: return@runSuspendCatching Err(IOException("GitHub CI build is missing a version code"))
             val versionName =
                 versionNameRegex.find(gradle)?.groups?.get(1)?.value?.replace("\"", "")
-                    ?: Log.e("GithubParser", "failed to get versionName").also { return null }
+                    ?: return@runSuspendCatching Err(IOException("GitHub CI build is missing a version name"))
             val connection = Jsoup.connect(host + URL)
             if (host.startsWith("http://")) {
                 connection.header("Host", "github.com")
@@ -200,39 +171,34 @@ object GithubParser {
             updatePhase.tryEmit("Github步骤: 获取apk下载链接")
             val apkLinkElement = document.select(
                 "div[id^=check_suite_]:contains(ReleaseApkBuild) > div > div.d-table-cell.v-align-top.col-11.col-md-6.position-relative > a"
-            ).first()
-            val actionUrl = "https://nightly.link" + apkLinkElement?.attr("href")
+            ).first() ?: return@runSuspendCatching Err(IOException("GitHub CI build is missing an artifact link"))
+            val actionUrl = "https://nightly.link" + apkLinkElement.attr("href")
             val fileDocument = Jsoup.connect(actionUrl).get()
             val apkDownloadHref = fileDocument
                 .select("body > article > table > tbody > tr > td > a")
                 .attr("href")
-            downloadUrl = apkDownloadHref
+            if (apkDownloadHref.isBlank()) {
+                return@runSuspendCatching Err(IOException("GitHub CI build contains no APK download"))
+            }
             val downloadFileProgress: ((File, File) -> Unit) = { zipFile, targetApk ->
-                try {
+                ZipFile(zipFile).use { zip ->
+                    val apkEntry = zip.entries().asSequence()
+                        .filterNot { it.isDirectory }
+                        .find { entry ->
+                            entry.name.endsWith(".apk") &&
+                                    "release" in entry.name
+                        }
 
-                    ZipFile(zipFile).use { zip ->
-                        val apkEntry = zip.entries().asSequence()
-                            .filterNot { it.isDirectory }
-                            .find { entry ->
-                                entry.name.endsWith(".apk") &&
-                                        "release" in entry.name
-                            }
+                        ?: throw IOException("failed to extract apk file from archive [${zipFile.name}]")
 
-                            ?: throw IOException("failed to extract apk file from archive [${zipFile.name}]")
+                    targetApk.parentFile?.mkdirs()
+                    if (targetApk.exists()) targetApk.delete()
 
-                        targetApk.parentFile?.mkdirs()
-                        if (targetApk.exists()) targetApk.delete()
-
-                        zip.getInputStream(apkEntry).use { input ->
-                            targetApk.outputStream().use { output ->
-                                input.copyTo(output)
-                            }
+                    zip.getInputStream(apkEntry).use { input ->
+                        targetApk.outputStream().use { output ->
+                            input.copyTo(output)
                         }
                     }
-                } catch (e: Exception) {
-                    Log.e("Unzip", "failed to extract: ${e.message}")
-                    targetApk.delete()
-                    throw e
                 }
             }
             updatePhase.tryEmit("GitHub步骤: 获取更新日志")
@@ -255,16 +221,19 @@ object GithubParser {
                 ?.let { "**注意! 这是一个由 GitHub Actions 构建出来的版本, 此版本未经过严格测试**\n\n$it" }
 
             updatePhase.tryEmit("GitHub步骤: 比对版本号")
-            val lastReleaseRelease = ReleaseParser.parser(MutableStateFlow(""))
-            return if (lastReleaseRelease == null || lastReleaseRelease.version < versionCode)
-                GithubRelease(
-                    versionCode,
-                    versionName.toString(),
-                    releaseNotes!!,
-                    downloadUrl,
-                    downloadFileProgress
-                )
-            else lastReleaseRelease
-        }
+            val latestRelease: Result<Release?, Throwable> = ReleaseParser.parser(MutableStateFlow(""))
+            val stable = latestRelease.getOrElse { error ->
+                if (error !is MissingReleaseMetadata) return@runSuspendCatching Err(error)
+                Log.w("GithubParser", "Could not compare the CI build with the latest release", error)
+                null
+            }
+            if (stable != null && stable.version >= versionCode) {
+                Ok(stable)
+            } else {
+                val notes = releaseNotes
+                    ?: return@runSuspendCatching Err(IOException("GitHub CI build is missing release notes"))
+                Ok(GithubRelease(versionCode, versionName, notes, apkDownloadHref, downloadFileProgress))
+            }
+        }.flatten()
     }
 }

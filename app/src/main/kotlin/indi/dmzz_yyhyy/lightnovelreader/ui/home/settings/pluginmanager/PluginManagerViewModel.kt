@@ -39,7 +39,7 @@ class PluginManagerViewModel @Inject constructor(
     val errorMessageMap: Map<String, String> = pluginManager.errorPluginMap
     val scannedPluginApps: List<PluginAppInfo> = pluginManager.appPluginInfos
 
-    val pluginUpdates get() = pluginUpdateCheckRepository.updates
+    val pluginUpdateChecks get() = pluginUpdateCheckRepository.checks
 
     private val _snackbarFlow = MutableSharedFlow<String>()
     val snackbarFlow = _snackbarFlow.asSharedFlow()

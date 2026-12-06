@@ -4,12 +4,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
-import androidx.work.ListenableWorker
 import com.github.michaelbull.result.Err
+import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.coroutines.runSuspendCatching
 import com.github.michaelbull.result.onErr
 import com.github.michaelbull.result.onOk
 import indi.dmzz_yyhyy.lightnovelreader.utils.ImageUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -27,39 +29,42 @@ class ImageDownloader(
 
     data class Task(val file: File, val uri: Uri)
 
-    suspend fun run(): ListenableWorker.Result = withContext(Dispatchers.IO) {
+    suspend fun run(): Result<Unit, Throwable> = withContext(Dispatchers.IO) {
         Log.i("ImageDownloader", "total tasks: ${tasks.size}")
         tasks.forEach { task ->
             val result = downloadWithRetry(task, maxRetry = 3)
             result
                 .onOk { bitmap ->
-                    try {
+                    runSuspendCatching {
                         task.file.parentFile?.mkdirs()
                         task.file.outputStream().use {
-                            bitmap.compress(Bitmap.CompressFormat.JPEG, 100, it)
+                            check(bitmap.compress(Bitmap.CompressFormat.JPEG, 100, it)) {
+                                "Could not encode the downloaded image as JPEG"
+                            }
                         }
-                    } catch (e: Exception) {
+                    }.onErr { error ->
                         Log.e(
                             "ImageDownloader",
                             "task $count: file write failed, file=${task.file}",
-                            e
+                            error
                         )
-                        return@withContext ListenableWorker.Result.failure()
+                        return@withContext Err(error)
                     }
                 }
                 .onErr { t ->
+                    if (t is CancellationException) throw t
                     Log.e(
                         "ImageDownloader",
                         "task $count failed, uri=${task.uri}",
                         t
                     )
-                    return@withContext ListenableWorker.Result.failure()
+                    return@withContext Err(t)
                 }
             count++
             onProgress(count, tasks.size)
             Log.i("ImageDownloader", "tasks: $count/${tasks.size}")
         }
-        return@withContext ListenableWorker.Result.success()
+        Ok(Unit)
     }
 
     private suspend fun downloadWithRetry(

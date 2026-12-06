@@ -48,7 +48,8 @@ fun NavEntryScope.settingsPluginManagerHomeDestination() {
         val viewModel = activityHiltViewModel<PluginManagerViewModel>()
         val enabledPluginList by viewModel.enabledPluginFlow.collectAsStateWithLifecycle(emptyList())
         val errorMessageMap = viewModel.errorMessageMap
-        val pluginUpdates by viewModel.pluginUpdates.collectAsStateWithLifecycle()
+        val updateChecks by viewModel.pluginUpdateChecks.collectAsStateWithLifecycle()
+        val pluginUpdates = updateChecks.updates
         val updateVersionNames = pluginUpdates.mapValues { it.value.versionName }
         var showPluginNoSignatureDialog by remember { mutableStateOf(false) }
         var showPluginErrorDialog by remember { mutableStateOf(false) }
@@ -92,6 +93,7 @@ fun NavEntryScope.settingsPluginManagerHomeDestination() {
             enabledPluginList = enabledPluginList,
             errorMessageMap = errorMessageMap,
             updateVersionNames = updateVersionNames,
+            updateCheckFailures = updateChecks.failures,
             getPluginFile = viewModel::getPluginFile,
             onClickBack = navigator::popBackStack,
             onClickPluginApps = navigator::navigateToSettingsPluginAppListDestination,

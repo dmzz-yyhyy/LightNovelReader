@@ -148,6 +148,16 @@
     <string name="app_updates">Updates</string>
     <string name="settings_auto_check_updates">Auto Check for Updates</string>
     <string name="settings_auto_check_updates_desc">Enable automatic update checks upon app launch</string>
+    <string name="app_update_checking_platform">Checking for updates from %1$s…</string>
+    <string name="app_update_available">%1$s | Update available: %2$s</string>
+    <string name="app_update_up_to_date">%1$s | Up to date (remote version: %2$s)</string>
+    <string name="app_update_check_failed">%1$s | Update check failed: %2$s</string>
+    <string name="app_update_downloading">Downloading update…</string>
+    <string name="app_update_download_progress">Downloading update… %1$d%%</string>
+    <string name="app_update_merging">Preparing update file…</string>
+    <string name="app_update_download_complete">Update download complete</string>
+    <string name="app_update_download_failed">Update download failed</string>
+    <string name="app_update_download_failed_with_reason">Update download failed: %1$s</string>
     <string name="settings_update_channel">Test Update Channel</string>
     <string name="settings_update_channel_desc">Join the Beta program to experience upcoming features before the stable release and share your feedback</string>
     <string name="settings_get_updates">Check for Updates</string>

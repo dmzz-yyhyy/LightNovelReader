@@ -1,7 +1,9 @@
 package indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.readerstyle
 
 import android.content.Context
+import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -48,12 +50,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -65,7 +63,7 @@ import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import com.github.michaelbull.result.Result
-import com.github.michaelbull.result.get
+import com.github.michaelbull.result.coroutines.runSuspendCatching
 import com.github.michaelbull.result.onErr
 import com.github.michaelbull.result.runCatching
 import indi.dmzz_yyhyy.lightnovelreader.R
@@ -86,8 +84,13 @@ import io.nightfish.lightnovelreader.api.ui.components.SettingsClickableEntry
 import io.nightfish.lightnovelreader.api.ui.components.SettingsMenuEntry
 import io.nightfish.lightnovelreader.api.ui.components.SettingsSliderEntry
 import io.nightfish.lightnovelreader.api.ui.components.SettingsSwitchEntry
+import io.nightfish.lightnovelreader.api.userdata.UserData
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
@@ -222,7 +225,7 @@ fun ReaderTextSettings(
     onClickChangeTextColor: () -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val textMeasurer = rememberTextMeasurer()
+    val fontImportMutex = remember { Mutex() }
     val onSecondaryContainer = colorScheme.onSecondaryContainer
     val background = colorScheme.background
     val currentColor = readerTextColor(settingState)
@@ -264,32 +267,12 @@ fun ReaderTextSettings(
             contract = ActivityResultContracts.OpenDocument()
         ) { uri ->
             uri ?: return@rememberLauncherForActivityResult
-            coroutineScope.launch(Dispatchers.IO) {
-                val fontFile = saveFontToLocal(context, uri).get() ?: run {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.font_file_error),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                    return@launch
-                }
-
-                try {
-                    textMeasurer.measure(
-                        text = "",
-                        style = TextStyle(fontFamily = FontFamily(Font(fontFile)))
-                    )
-                    settingState.fontUriUserData.set(fontFile.toUri())
-                } catch (_: Exception) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.font_file_error),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
+            coroutineScope.launch {
+                fontImportMutex.withLock {
+                    importFont(context, uri, settingState.fontUriUserData)
+                }.onErr { error ->
+                    Log.e("ReaderTextFont", "Failed to import font", error)
+                    Toast.makeText(context, R.string.font_file_error, Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -495,26 +478,44 @@ fun ReaderTextSettings(
     }
 }
 
-private suspend fun saveFontToLocal(context: Context, uri: Uri): Result<File, Throwable> =
+private suspend fun importFont(context: Context, uri: Uri, fontUri: UserData<Uri>): Result<Unit, Throwable> =
     withContext(Dispatchers.IO) {
-        val fontDir = context.filesDir.resolve("fonts").also {
-            it.mkdirs()
-        }
-        fontDir.listFiles()?.forEach {
-            it.delete()
-        }
-        val fontFile = fontDir.resolve(uri.hashCode().toString()).also {
-            it.createNewFile()
-        }
-        runCatching {
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                fontFile.outputStream().use { output ->
-                    input.copyTo(output)
+        var pendingFont: File? = null
+        try {
+            runSuspendCatching {
+                val fontDir = context.filesDir.resolve("fonts").canonicalFile
+                check(fontDir.mkdirs() || fontDir.isDirectory) { "Could not create the font directory" }
+                val fontFile = File.createTempFile("reader-font-", ".font", fontDir)
+                pendingFont = fontFile
+                checkNotNull(context.contentResolver.openInputStream(uri)) { "Could not open the selected font" }
+                    .use { input -> fontFile.outputStream().use { output -> input.copyTo(output) } }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    checkNotNull(Typeface.Builder(fontFile).build()) { "Could not load the selected font" }
+                } else {
+                    check(Typeface.createFromFile(fontFile) != Typeface.DEFAULT) { "Could not load the selected font" }
+                }
+
+                val previous = fontUri.get()
+                ensureActive()
+                withContext(NonCancellable) {
+                    fontUri.set(fontFile.toUri())
+                    pendingFont = null
+                    previous?.takeIf { it.scheme == "file" }?.path?.let { path ->
+                        runCatching {
+                            val oldFont = File(path).canonicalFile
+                            if (oldFont.parentFile == fontDir && oldFont != fontFile && oldFont.exists()) {
+                                check(oldFont.delete()) { "Could not remove the previous font" }
+                            }
+                        }.onErr { Log.w("ReaderTextFont", "Could not remove the previous font", it) }
+                    }
+                    Unit
                 }
             }
-            fontFile
-        }.onErr {
-            Log.e("ReaderTextFont", "Failed to import font", it)
+        } finally {
+            pendingFont?.let { file ->
+                runCatching { check(file.delete()) { "Could not remove the uncommitted font" } }
+                    .onErr { Log.w("ReaderTextFont", "Could not remove the uncommitted font", it) }
+            }
         }
     }
 

@@ -14,6 +14,7 @@ interface ExploreHomeUiState {
     val selectedPage: Int
     val customPage: CustomExploreTapPage?
     val isLoading: Boolean
+    val loadError: Throwable?
     val explorePageBooksRawList: List<ExploreBooksRow>
 }
 
@@ -22,5 +23,6 @@ class MutableExploreHomeUiState : ExploreHomeUiState {
     override var selectedPage by mutableIntStateOf(0)
     override var customPage by mutableStateOf<CustomExploreTapPage?>(null)
     override var isLoading by mutableStateOf(false)
+    override var loadError by mutableStateOf<Throwable?>(null)
     override var explorePageBooksRawList: List<ExploreBooksRow> by mutableStateOf(emptyList())
 }

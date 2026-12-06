@@ -2,13 +2,14 @@ package indi.dmzz_yyhyy.lightnovelreader.defaultplugin.wenku8
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import androidx.core.net.toUri
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.coroutines.runSuspendCatching
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getOrElse
-import com.github.michaelbull.result.runCatching
 import indi.dmzz_yyhyy.lightnovelreader.defaultplugin.wenku8.book.BookRequestDispatcher
 import indi.dmzz_yyhyy.lightnovelreader.defaultplugin.wenku8.explore.Wenku8ExplorePageProvider
 import indi.dmzz_yyhyy.lightnovelreader.utils.ImageUtils
@@ -203,10 +204,15 @@ class Wenku8Api(
     }
 
     override suspend fun isOffLine(): Boolean = withContext(Dispatchers.IO) {
-        suspend fun webSite(index: Int): Boolean = runCatching {
-            getPage(hosts[index] + "/login.php").status.isSuccess()
+        suspend fun webSite(index: Int): Boolean = runSuspendCatching {
+            val status = getPage(hosts[index] + "/login.php").status
+            check(status.isSuccess()) { "Wenku8 site check returned HTTP ${status.value}" }
+            true
         }
-            .getOrElse { false }
+            .getOrElse { error ->
+                Log.w("Wenku8", "Site check failed for ${hosts[index]}", error)
+                false
+            }
             .also {
                 if (it) {
                     host = hosts[index]
@@ -334,7 +340,7 @@ class Wenku8Api(
 
     suspend fun getWithWenku8Cookie(url: String): Result<Document, Throwable> = withContext(Dispatchers.IO) {
         requestLimiter.withPermit {
-            runCatching {
+            runSuspendCatching {
                 val response = getPage(url)
                 check(response.status.isSuccess()) {
                     "Wenku8 returned HTTP ${response.status.value} for $url"

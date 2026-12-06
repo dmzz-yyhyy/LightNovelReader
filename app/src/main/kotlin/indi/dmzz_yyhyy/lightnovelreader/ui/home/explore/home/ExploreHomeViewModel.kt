@@ -3,13 +3,14 @@ package indi.dmzz_yyhyy.lightnovelreader.ui.home.explore.home
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.michaelbull.result.coroutines.runSuspendCatching
+import com.github.michaelbull.result.onErr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import indi.dmzz_yyhyy.lightnovelreader.data.explore.ExploreRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.text.TextProcessingRepository
 import io.nightfish.lightnovelreader.api.web.explore.CustomExploreTapPage
 import io.nightfish.lightnovelreader.api.web.explore.ExplorePageProvider
 import io.nightfish.lightnovelreader.api.web.explore.ExploreTapPageDataSource
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.flowOn
@@ -56,25 +57,27 @@ class ExploreHomeViewModel @Inject constructor(
         mutableUiState.selectedPage = index
         mutableUiState.customPage = page as? CustomExploreTapPage
         mutableUiState.explorePageBooksRawList = emptyList()
+        mutableUiState.loadError = null
         mutableUiState.isLoading = page is ExploreTapPageDataSource
         if (page is ExploreTapPageDataSource) {
             rowsJob = viewModelScope.launch {
                 try {
-                    page.getRowsFlow()
-                        .map { rows ->
-                            rows.map { row ->
-                                row.copy(bookList = row.bookList.map(textProcessingRepository::processExploreBooksRow))
+                    runSuspendCatching {
+                        page.getRowsFlow()
+                            .map { rows ->
+                                rows.map { row ->
+                                    row.copy(bookList = row.bookList.map(textProcessingRepository::processExploreBooksRow))
+                                }
                             }
-                        }
-                        .flowOn(Dispatchers.IO)
-                        .collect {
-                            mutableUiState.explorePageBooksRawList = it
-                            mutableUiState.isLoading = false
-                        }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    Log.w("ExploreHome", "探索标签页加载失败", error)
+                            .flowOn(Dispatchers.IO)
+                            .collect {
+                                mutableUiState.explorePageBooksRawList = it
+                                mutableUiState.isLoading = false
+                            }
+                    }.onErr { error ->
+                        Log.w("ExploreHome", "探索标签页加载失败", error)
+                        if (isActive) mutableUiState.loadError = error
+                    }
                 } finally {
                     if (isActive) mutableUiState.isLoading = false
                 }
