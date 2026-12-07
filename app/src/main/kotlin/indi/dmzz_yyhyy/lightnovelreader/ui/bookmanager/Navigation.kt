@@ -29,6 +29,17 @@ fun NavEntryScope.bookManagerDestination() {
                 )
             }
         }
+        LaunchedEffect(viewModel.cancelFailures) {
+            viewModel.cancelFailures.collect { error ->
+                snackbarHostState.showSnackbar(
+                    resources.getString(
+                        R.string.book_manager_cancel_failed,
+                        error.localizedMessage ?: error.javaClass.simpleName
+                    ),
+                    withDismissAction = true
+                )
+            }
+        }
         uiState.openStorageOverview = {
             navigator.navigate(Route.StorageManager)
         }

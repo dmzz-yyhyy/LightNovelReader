@@ -5,18 +5,26 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.DocumentsContract
+import android.util.Log
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.result.ActivityResult
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.work.WorkInfo
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import com.github.michaelbull.result.andThen
+import com.github.michaelbull.result.coroutines.runSuspendCatching
+import com.github.michaelbull.result.get
 import com.github.michaelbull.result.map
 import com.github.michaelbull.result.onErr
 import com.github.michaelbull.result.onOk
 import indi.dmzz_yyhyy.lightnovelreader.R
+import indi.dmzz_yyhyy.lightnovelreader.data.work.BookDownloadState
 import indi.dmzz_yyhyy.lightnovelreader.ui.LocalNavigator
 import indi.dmzz_yyhyy.lightnovelreader.ui.book.reader.navigateToBookReaderDestination
 import indi.dmzz_yyhyy.lightnovelreader.ui.book.reader.navigateToImageViewerDialog
@@ -29,8 +37,7 @@ import indi.dmzz_yyhyy.lightnovelreader.utils.showSnackbar
 import indi.dmzz_yyhyy.lightnovelreader.utils.uriLauncher
 import io.nightfish.lightnovelreader.api.Route
 import io.nightfish.lightnovelreader.api.identifier.Identifier
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @SuppressLint("LocalContextGetResourceValueCall")
@@ -41,43 +48,40 @@ fun NavEntryScope.bookDetailDestination() {
         val viewModel = hiltViewModel<DetailViewModel>()
         val context = LocalContext.current
         val coroutineScope = rememberCoroutineScope()
+        val activity = LocalActivity.current as? ComponentActivity
         val exportBookToEPUBLauncher = uriLauncher { uri ->
-            CoroutineScope(Dispatchers.Main).launch {
+            (activity?.lifecycleScope ?: coroutineScope).launch {
+                activity?.lifecycle?.currentStateFlow?.first { it.isAtLeast(Lifecycle.State.RESUMED) }
                 viewModel.uiState.bookInformation
                     ?.map { it.title }
                     ?.onOk { title ->
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.export_book_started, title),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        viewModel.exportToEpub(uri, bookId, title).collect {
-                            if (it != null)
-                                when (it.state) {
-                                    WorkInfo.State.SUCCEEDED -> {
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(R.string.export_book_success, it),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
+                        viewModel.exportToEpub(uri, bookId, title).andThen { states ->
+                            runSuspendCatching {
+                                Toast.makeText(
+                                    context, context.getString(R.string.export_book_started, title),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                navigator.popBackStack()
+                                states.collect { state ->
+                                    val message = when (state) {
+                                        BookDownloadState.SUCCEEDED -> R.string.export_book_success
+                                        BookDownloadState.FAILED -> R.string.export_book_failed
+                                        else -> return@collect
                                     }
-
-                                    WorkInfo.State.FAILED -> {
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(R.string.export_book_failed, it),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-
-                                    else -> {}
+                                    Toast.makeText(context, context.getString(message, title), Toast.LENGTH_SHORT).show()
                                 }
+                            }
+                        }.onErr { error ->
+                            Log.e("BookDetail", "Could not export EPUB", error)
+                            Toast.makeText(
+                                context, context.getString(R.string.export_book_failed, title),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                     }?.onErr {
                         Toast.makeText(context, it.message, Toast.LENGTH_SHORT).show()
                     }
             }
-            navigator.popBackStack()
         }
         val snackbarHostState = LocalSnackbarHost.current
 
@@ -142,55 +146,28 @@ fun NavEntryScope.bookDetailDestination() {
             },
             cacheBook = { bookId ->
                 coroutineScope.launch {
-                    viewModel.cacheBook(bookId).collect { workInfo ->
-                        if (workInfo == null) {
-                            viewModel.uiState.bookInformation
-                                ?.map { it.title }
-                                ?.onOk { title ->
-                                    showSnackbar(
-                                        coroutineScope = coroutineScope,
-                                        hostState = snackbarHostState,
-                                        message = context.getString(
-                                            R.string.cache_book_started,
-                                            title
-                                        )
-                                    ) { }
-                                }?.onErr {
-                                    showSnackbar(
-                                        coroutineScope = coroutineScope,
-                                        hostState = snackbarHostState,
-                                        message = it.message
-                                    ) { }
+                    viewModel.cacheBook(bookId).andThen { states ->
+                        runSuspendCatching {
+                            states.collect { state ->
+                                val message = when (state) {
+                                    BookDownloadState.QUEUED -> {
+                                        val title = viewModel.uiState.bookInformation?.get()?.title
+                                            ?: return@collect
+                                        context.getString(R.string.cache_book_started, title)
+                                    }
+                                    BookDownloadState.RUNNING -> context.getString(R.string.cache_book_running)
+                                    BookDownloadState.SUCCEEDED -> context.getString(R.string.cache_book_finished)
+                                    BookDownloadState.FAILED -> context.getString(R.string.cache_book_error)
+                                    BookDownloadState.CANCELLED -> return@collect
                                 }
-                            return@collect
+                                showSnackbar(coroutineScope, snackbarHostState, message) { }
+                            }
                         }
-                        when (workInfo.state) {
-                            WorkInfo.State.SUCCEEDED -> {
-                                showSnackbar(
-                                    coroutineScope = coroutineScope,
-                                    hostState = snackbarHostState,
-                                    message = context.getString(R.string.cache_book_finished)
-                                ) { }
-                            }
-
-                            WorkInfo.State.FAILED -> {
-                                showSnackbar(
-                                    coroutineScope = coroutineScope,
-                                    hostState = snackbarHostState,
-                                    message = context.getString(R.string.cache_book_error)
-                                ) { }
-                            }
-
-                            WorkInfo.State.RUNNING -> {
-                                showSnackbar(
-                                    coroutineScope = coroutineScope,
-                                    hostState = snackbarHostState,
-                                    message = context.getString(R.string.cache_book_running)
-                                ) { }
-                            }
-
-                            else -> {}
-                        }
+                    }.onErr { error ->
+                        Log.e("BookDetail", "Could not cache the book", error)
+                        showSnackbar(
+                            coroutineScope, snackbarHostState, context.getString(R.string.cache_book_error)
+                        ) { }
                     }
                 }
             },

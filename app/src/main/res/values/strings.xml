@@ -127,6 +127,7 @@
     <string name="reading_stats_load_failed">Failed to load reading statistics.</string>
 
     <!-- Snackbar Hints -->
+    <string name="cache_book_notification_channel_name">Book caching</string>
     <string name="cache_book_started">Caching started: %1$s</string>
     <string name="cache_book_running">This book is currently caching</string>
     <string name="cache_book_finished">Cache completed successfully</string>
@@ -266,6 +267,7 @@
     <string name="settings_auto_proxy_desc">Automatically fetch proxy IPs from the internet, <b>but this may allow the books you browse to be intercepted</b></string>
     <string name="book_manager_title">Book Manager</string>
     <string name="book_manager_tab_downloads">Downloads</string>
+    <string name="book_manager_cancel_failed">Could not cancel the download: %1$s</string>
     <string name="book_manager_tab_local_books">Local books</string>
     <string name="book_manager_sort_reverse">Reverse order</string>
     <string name="book_manager_selected_count">%1$d selected</string>

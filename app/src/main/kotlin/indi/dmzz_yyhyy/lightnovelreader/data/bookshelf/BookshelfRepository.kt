@@ -1,14 +1,13 @@
 package indi.dmzz_yyhyy.lightnovelreader.data.bookshelf
 
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.workDataOf
+import android.util.Log
+import com.github.michaelbull.result.onErr
 import indi.dmzz_yyhyy.lightnovelreader.data.local.room.converter.ListConverter
 import indi.dmzz_yyhyy.lightnovelreader.data.local.room.dao.BookshelfDao
 import indi.dmzz_yyhyy.lightnovelreader.data.local.room.entity.BookshelfEntity
 import indi.dmzz_yyhyy.lightnovelreader.data.web.WebBookDataSourceProvider
-import indi.dmzz_yyhyy.lightnovelreader.data.work.CacheBookWork
+import indi.dmzz_yyhyy.lightnovelreader.data.work.BookDownloadRequest
+import indi.dmzz_yyhyy.lightnovelreader.data.work.BookDownloadScheduler
 import io.nightfish.lightnovelreader.api.book.BookInformation
 import io.nightfish.lightnovelreader.api.bookshelf.Bookshelf
 import io.nightfish.lightnovelreader.api.bookshelf.BookshelfBookMetadata
@@ -25,7 +24,8 @@ import javax.inject.Singleton
 @Singleton
 class BookshelfRepository @Inject constructor(
     private val sourceProvider: WebBookDataSourceProvider,
-    private val bookshelfDao: BookshelfDao, private val workManager: WorkManager
+    private val bookshelfDao: BookshelfDao,
+    private val bookDownloads: BookDownloadScheduler
 ) : BookshelfRepositoryApi {
     fun newBookshelf(id: String = UUID.randomUUID().toString()) = Bookshelf(
         id = sourceProvider.value.id.child(Identifier::Bookshelf, id)
@@ -135,14 +135,12 @@ class BookshelfRepository @Inject constructor(
             bookshelfIds = listOf(bookshelfId)
         )
         if (bookshelf.autoCache && bookshelf.allBookIds.contains(bookInformation.id)) {
-            val workRequest = OneTimeWorkRequestBuilder<CacheBookWork>().setInputData(
-                workDataOf(
-                    "bookId" to bookInformation.id.toString()
-                )
-            ).build()
-            workManager.enqueueUniqueWork(
-                CacheBookWork.ofId(bookInformation.id), ExistingWorkPolicy.KEEP, workRequest
-            )
+            bookDownloads.enqueue(
+                BookDownloadRequest.Cache(bookInformation.id),
+                userInitiated = false
+            ).onErr { error ->
+                Log.e("BookshelfRepository", "Could not schedule automatic cache for ${bookInformation.id}", error)
+            }
         }
         (bookshelf.allBookIds + listOf(bookInformation.id)).let {
             bookshelfDao.insertBookshelf(

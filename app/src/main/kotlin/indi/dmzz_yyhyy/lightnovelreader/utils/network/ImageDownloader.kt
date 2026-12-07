@@ -8,16 +8,20 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.coroutines.runSuspendCatching
+import com.github.michaelbull.result.flatten
 import com.github.michaelbull.result.onErr
 import com.github.michaelbull.result.onOk
 import indi.dmzz_yyhyy.lightnovelreader.utils.ImageUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
+import kotlin.time.Duration.Companion.milliseconds
 
 class ImageDownloader(
     private val context: Context,
@@ -37,12 +41,11 @@ class ImageDownloader(
                 .onOk { bitmap ->
                     runSuspendCatching {
                         task.file.parentFile?.mkdirs()
-                        task.file.outputStream().use {
-                            check(bitmap.compress(Bitmap.CompressFormat.JPEG, 100, it)) {
-                                "Could not encode the downloaded image as JPEG"
-                            }
+                        val encoded = task.file.outputStream().use {
+                            bitmap.compress(Bitmap.CompressFormat.JPEG, 100, it)
                         }
-                    }.onErr { error ->
+                        if (encoded) Ok(Unit) else Err(IOException("Could not encode the downloaded image as JPEG"))
+                    }.flatten().onErr { error ->
                         Log.e(
                             "ImageDownloader",
                             "task $count: file write failed, file=${task.file}",
@@ -51,14 +54,13 @@ class ImageDownloader(
                         return@withContext Err(error)
                     }
                 }
-                .onErr { t ->
-                    if (t is CancellationException) throw t
-                    Log.e(
-                        "ImageDownloader",
-                        "task $count failed, uri=${task.uri}",
-                        t
-                    )
-                    return@withContext Err(t)
+                .onErr { error ->
+                    if (error is CancellationException) {
+                        cancel(error)
+                    } else {
+                        Log.e("ImageDownloader", "task $count failed, uri=${task.uri}", error)
+                    }
+                    return@withContext Err(error)
                 }
             count++
             onProgress(count, tasks.size)
@@ -95,7 +97,7 @@ class ImageDownloader(
                     }
                 }
             if (shouldRetry) {
-                delay(500L * (attempt + 1))
+                delay((500L * (attempt + 1)).milliseconds)
             }
         }
         return Err(lastError ?: RuntimeException("unknown error"))

@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
 
     <uses-permission
         android:name="android.permission.SCHEDULE_EXACT_ALARM"
@@ -39,6 +41,10 @@
         tools:targetApi="36"
         android:localeConfig="@xml/locales_config"
         android:enableOnBackInvokedCallback="true">
+        <service
+            android:name=".data.work.BookDownloadJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <profileable
             android:shell="true"
             tools:targetApi="29" />
