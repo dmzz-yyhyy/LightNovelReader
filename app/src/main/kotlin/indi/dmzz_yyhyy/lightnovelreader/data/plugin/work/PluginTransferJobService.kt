@@ -14,7 +14,7 @@ import com.github.michaelbull.result.getOrElse
 import com.github.michaelbull.result.onErr
 import com.github.michaelbull.result.runCatching
 import dagger.hilt.android.AndroidEntryPoint
-import io.nightfish.lightnovelreader.api.plugin.PluginWorkState
+import io.nightfish.lightnovelreader.api.worker.PluginWorkState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers

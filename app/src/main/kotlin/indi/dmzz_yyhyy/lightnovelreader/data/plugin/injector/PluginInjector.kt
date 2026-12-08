@@ -26,7 +26,6 @@ import io.nightfish.lightnovelreader.api.image.ImageTransPostProcessingManagerAp
 import io.nightfish.lightnovelreader.api.plugin.LightNovelReaderPlugin
 import io.nightfish.lightnovelreader.api.plugin.PluginContext
 import io.nightfish.lightnovelreader.api.plugin.PluginScope
-import io.nightfish.lightnovelreader.api.plugin.PluginWorkRegistrar
 import io.nightfish.lightnovelreader.api.tag.TagManager
 import io.nightfish.lightnovelreader.api.tag.TagRegistrar
 import io.nightfish.lightnovelreader.api.text.TextProcessingRepositoryApi
@@ -34,6 +33,7 @@ import io.nightfish.lightnovelreader.api.ui.ActivityProviderApi
 import io.nightfish.lightnovelreader.api.userdata.UserDataDaoApi
 import io.nightfish.lightnovelreader.api.userdata.UserDataRepositoryApi
 import io.nightfish.lightnovelreader.api.web.WebBookDataSourceManagerApi
+import io.nightfish.lightnovelreader.api.worker.PluginWorkRegistrar
 import javax.inject.Inject
 import javax.inject.Singleton
 
