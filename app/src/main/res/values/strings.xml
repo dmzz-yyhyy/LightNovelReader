@@ -637,6 +637,12 @@
     <string name="plugin_delete_deleting">Deleting…</string>
     <string name="plugin_delete_completed">Deletion complete</string>
     <string name="plugin_delete_failed_with_reason">Deletion failed: %1$s</string>
+    <string name="plugin_delete_force">Finish removal</string>
+    <string name="plugin_delete_force_body">Plugin tasks are still cleaning up. You can finish removal now and the remaining files will be removed once the tasks exit.</string>
+    <string name="plugin_delete_force_completed">Plugin removed. Files still in use will be cleaned up later.</string>
+    <string name="plugin_unload_failed_with_reason">Could not unload the plugin: %1$s</string>
+    <string name="plugin_transfer_notification_channel">Plugin downloads</string>
+    <string name="plugin_transfer_notification_progress">Downloading…</string>
     <string name="plugin_update_url_missing">Update URL not configured</string>
     <string name="plugin_update_check_failed_with_reason">Update check failed: %1$s</string>
     <string name="plugin_update_available_with_version">New version found: %1$s (%2$d)</string>

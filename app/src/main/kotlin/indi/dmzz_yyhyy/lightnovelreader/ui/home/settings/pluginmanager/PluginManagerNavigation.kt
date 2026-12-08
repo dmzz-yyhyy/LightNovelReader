@@ -66,7 +66,7 @@ fun NavEntryScope.settingsPluginManagerHomeDestination() {
                 false
             }.getOrDefault(true)
             if (isUninstalled) {
-                viewModel.deletePlugin(id)
+                viewModel.deletePlugin(id) { navigator.navigateToPluginInstallerDialog("uninstall:$id") }
             }
         }
         val launcher = uriLauncher { uri ->
@@ -108,8 +108,7 @@ fun NavEntryScope.settingsPluginManagerHomeDestination() {
                 ) {
                     if (it == SnackbarResult.ActionPerformed) {
                         coroutineScope.launch {
-                            viewModel.unloadDisabledPlugins()
-                            restart(context)
+                            if (viewModel.closeDisabledPluginsForRestart().isOk) restart(context)
                         }
                     }
                 }

@@ -12,6 +12,8 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.andThen
+import com.github.michaelbull.result.coroutines.runSuspendCatching
+import com.github.michaelbull.result.flatten
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getOrElse
 import com.github.michaelbull.result.onErr
@@ -21,6 +23,7 @@ import dalvik.system.PathClassLoader
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.injector.PluginInjector
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.install.InstallState
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.install.PluginInstallError
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.work.PluginWorkRuntime
 import indi.dmzz_yyhyy.lightnovelreader.data.userdata.UserDataRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.web.WebBookDataSourceManager
 import indi.dmzz_yyhyy.lightnovelreader.defaultplugin.wenku8.Wenku8Api
@@ -35,28 +38,39 @@ import io.nightfish.lightnovelreader.api.plugin.Plugin
 import io.nightfish.lightnovelreader.api.plugin.PluginConstants
 import io.nightfish.lightnovelreader.api.plugin.PluginContext
 import io.nightfish.lightnovelreader.api.userdata.UserDataPath
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipFile
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.milliseconds
 
 @Singleton
 class PluginManager @Inject constructor(
     @field:ApplicationContext private val appContext: Context,
     private val webBookDataSourceManager: WebBookDataSourceManager,
     private val pluginInjector: PluginInjector,
+    private val pluginWork: PluginWorkRuntime,
     userDataRepository: UserDataRepository
 ) {
     companion object {
         const val TAG = "PluginManager"
+        private const val WORK_UNLOAD_TIMEOUT_MS = 5_000L
     }
+
+    class PluginWorkStillRunning : IllegalStateException("Plugin tasks are still cleaning up")
 
     val allPluginList: List<PluginMetadata>
         field = mutableStateListOf<PluginMetadata>()
@@ -68,6 +82,8 @@ class PluginManager @Inject constructor(
     )
 
     private val pluginLifecycle = Mutex()
+    private val deferredCleanup = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val installingPlugins = ConcurrentHashMap.newKeySet<String>()
     private val loadedPlugins = linkedMapOf<String, LoadedPlugin>()
     val errorPluginMap: Map<String, String>
         field = mutableMapOf<String, String>()
@@ -91,6 +107,7 @@ class PluginManager @Inject constructor(
     fun getPluginAssetDir(pluginDir: File): File = pluginDir.resolve("asset")
     fun getPluginLibsDir(pluginDir: File): File = pluginDir.resolve("libs")
     private fun getPluginInstallLock(pluginDir: File) = pluginDir.resolve("lock")
+    private fun getPluginRemovalMarker(pluginDir: File) = pluginDir.resolve("removing")
     private fun getPluginLoadError(pluginDir: File) = pluginDir.resolve("error")
     private fun getPluginMetadataFile(pluginDir: File): File = pluginDir.resolve("metadata.json")
 
@@ -102,41 +119,68 @@ class PluginManager @Inject constructor(
         }
     }
 
-    private fun unloadPluginRuntime(packageName: String) {
-        val loaded = synchronized(loadedPlugins) { loadedPlugins.remove(packageName) } ?: return
-        var failure: Throwable? = null
-        try {
-            loaded.instance.onUnload()
-        } catch (error: Throwable) {
-            failure = error
+    private fun releaseRuntime(loaded: LoadedPlugin): Result<Unit, Throwable> {
+        var closed: Result<Unit, Throwable>
+        val unloaded = try {
+            runSuspendCatching { loaded.instance.onUnload() }
+        } finally {
+            closed = runSuspendCatching { loaded.scope.close() }
+                .onErr { Log.e(TAG, "Could not release plugin scope ${loaded.id}", it) }
         }
-        try {
-            loaded.scope.close()
-        } catch (error: Throwable) {
-            val previous = failure
-            if (previous == null) failure =
-                error else if (previous !== error) previous.addSuppressed(error)
+        return unloaded.andThen { closed }
+    }
+
+    private suspend fun unloadPluginRuntime(packageName: String): Result<Unit, Throwable> {
+        val stopped = withTimeoutOrNull(WORK_UNLOAD_TIMEOUT_MS.milliseconds) {
+            pluginWork.stop(packageName).andThen {
+                pluginWork.awaitWorkers(packageName)
+                Ok(Unit)
+            }
+        } ?: return Err(PluginWorkStillRunning())
+        return stopped.andThen {
+            val loaded = synchronized(loadedPlugins) { loadedPlugins.remove(packageName) }
+            if (loaded == null) Ok(Unit) else releaseRuntime(loaded)
         }
-        failure?.let { throw it }
     }
 
     internal fun getPluginsByTags(tags: Set<Identifier.Tag>): List<Identifier.Plugin> =
         synchronized(loadedPlugins) { loadedPlugins.values.toList() }
             .mapNotNull { plugin -> plugin.id.takeIf { plugin.instance.tags.any(tags::contains) } }
 
-    suspend fun unloadPlugin(packageName: String) = pluginLifecycle.withLock {
-        unloadPluginRuntime(packageName)
+    suspend fun unloadDisabledPlugin(packageName: String): Result<Unit, Throwable> = pluginLifecycle.withLock {
+        runSuspendCatching { enabledPluginsUserData.getOrDefault(emptyList()) }.andThen { enabled ->
+            if (packageName in enabled) Ok(Unit) else unloadPluginRuntime(packageName)
+        }
+    }
+
+    private suspend fun disablePlugin(packageName: String): Result<Unit, Throwable> = runSuspendCatching {
         val enabledPlugins = enabledPluginsUserData.getOrDefault(emptyList())
         if (packageName in enabledPlugins) {
             enabledPluginsUserData.set(enabledPlugins - packageName)
         }
     }
 
-    suspend fun unloadDisabledPlugins() = pluginLifecycle.withLock {
+    suspend fun closeDisabledPluginsForRestart(): Result<Unit, Throwable> = runSuspendCatching {
         val enabled = enabledPluginsUserData.getOrDefault(emptyList()).toSet()
-        val disabled =
-            synchronized(loadedPlugins) { loadedPlugins.keys.filterNot(enabled::contains) }
-        disabled.forEach(::unloadPluginRuntime)
+        val owners = pluginWork.deactivateDisabledScopes(enabled)
+        val disabled = synchronized(loadedPlugins) {
+            loadedPlugins.keys.filterNot(enabled::contains).mapNotNull(loadedPlugins::remove)
+        }
+        disabled.forEach { it.scope.deactivate() }
+
+        // 重启时只等待调度器取消作业，插件代码由旧进程退出结束。
+        val stopped = withTimeoutOrNull(WORK_UNLOAD_TIMEOUT_MS.milliseconds) {
+            for (owner in owners) {
+                pluginWork.stop(owner).onErr { Log.w(TAG, "Could not cancel work before restarting for $owner", it) }
+            }
+        }
+        if (stopped == null) Log.w(TAG, "Plugin work cancellation timed out before restart")
+
+        for (loaded in disabled) {
+            deferredCleanup.launch {
+                releaseRuntime(loaded).onErr { Log.w(TAG, "Could not release ${loaded.id} before restart", it) }
+            }
+        }
     }
 
     suspend fun initAllAppPlugin(): List<PluginAppInfo> {
@@ -215,6 +259,11 @@ class PluginManager @Inject constructor(
         val pluginDirs = pluginsDir.listFiles()
         if (pluginDirs != null) {
             for (dir in pluginDirs) {
+                if (getPluginRemovalMarker(dir).exists()) {
+                    pluginWork.stop(dir.name).andThen { removePluginFiles(dir.name) }
+                        .onErr { Log.e(TAG, "Could not finish removing plugin ${dir.name}", it) }
+                    continue
+                }
                 if (getPluginInstallLock(dir).exists()) continue
                 val metadataFile = getPluginMetadataFile(dir)
                 if (!metadataFile.exists()) {
@@ -318,15 +367,24 @@ class PluginManager @Inject constructor(
             return@flow
         }
         val packageName = packageInfo.packageName
+        if (!installingPlugins.add(packageName)) {
+            emit(InstallState.Error(IllegalStateException("Plugin installation is already in progress")))
+            return@flow
+        }
+        try {
+            installPluginFile(packageName, plugin).collect { emit(it) }
+        } finally {
+            installingPlugins.remove(packageName)
+        }
+    }.flowOn(Dispatchers.IO)
 
+    private fun installPluginFile(packageName: String, plugin: File): Flow<InstallState> = flow {
         emit(InstallState.Start.Clean)
         val pluginDir = getPluginDir(packageName)
         val lock = getPluginInstallLock(pluginDir)
-        if (lock.exists()) {
-            deletePluginWithoutData(pluginDir)
-        }
-        if (synchronized(loadedPlugins) { packageName in loadedPlugins }) {
-            unloadPlugin(packageName)
+        if (getPluginRemovalMarker(pluginDir).exists()) {
+            emit(InstallState.Error(IllegalStateException("Plugin removal is still in progress")))
+            return@flow
         }
 
         emit(InstallState.Start.ParsePluginMetadata)
@@ -339,7 +397,7 @@ class PluginManager @Inject constructor(
 
         val metadataFile = getPluginMetadataFile(pluginDir)
         val currentPluginApk = getPluginFile(pluginDir)
-        if (currentPluginApk.exists()) {
+        if (currentPluginApk.exists() && !lock.exists()) {
             runCatching {
                 metadataFile
                     .inputStream()
@@ -372,11 +430,19 @@ class PluginManager @Inject constructor(
         }
 
         emit(InstallState.Start.WritePluginMetadataToFile)
-        runCatching {
-            deletePluginWithoutData(pluginDir)
-            pluginDir.mkdirs()
-            lock.createNewFile()
-        }.onErr {
+        val prepared = pluginLifecycle.withLock {
+            val disable = if (synchronized(loadedPlugins) { packageName in loadedPlugins }) {
+                disablePlugin(packageName)
+            } else Ok(Unit)
+            disable.andThen { unloadPluginRuntime(packageName) }.andThen {
+                runSuspendCatching {
+                    deletePluginWithoutData(pluginDir)
+                    pluginDir.mkdirs()
+                    lock.createNewFile()
+                }
+            }
+        }
+        prepared.onErr {
             emit(InstallState.Error(it))
             return@flow
         }
@@ -417,7 +483,6 @@ class PluginManager @Inject constructor(
         allPluginList.add(newPluginMetadata)
         emit(InstallState.Completed(packageName))
     }
-        .flowOn(Dispatchers.IO)
 
     fun markPluginError(packageName: String, message: String) {
         val pluginDir = getPluginDir(packageName)
@@ -444,6 +509,9 @@ class PluginManager @Inject constructor(
         pluginPackage: String
     ): Result<PluginMetadata, Throwable> {
         val pluginDir = getPluginDir(pluginPackage)
+        if (pluginPackage in installingPlugins || getPluginInstallLock(pluginDir).exists() ||
+            getPluginRemovalMarker(pluginDir).exists()
+        ) return Err(IllegalStateException("Plugin files are being changed: $pluginPackage"))
         val packageInfo = appContext.packageManager.getPackageArchiveInfo(
             getPluginFile(pluginDir).absolutePath,
             PackageManager.GET_PERMISSIONS
@@ -458,23 +526,28 @@ class PluginManager @Inject constructor(
         }.andThen {
             getPluginMetadataAndPluginClass(packageInfo.packageName)
         }.andThen { (metadata, pluginClass) ->
-            runCatching {
-                require(metadata.namespace != Identifier.HOST_NAMESPACE) { "The host namespace is reserved" }
-                require(metadata.namespace.matches(Regex("[A-Za-z0-9_.-]+"))) { "Invalid plugin namespace" }
-                require(this@PluginManager.allPluginList.none {
-                    it.packageName != pluginPackage && it.namespace == metadata.namespace
-                }) { "Plugin namespace is already in use" }
+            runSuspendCatching {
+                if (metadata.namespace == Identifier.HOST_NAMESPACE) {
+                    return@runSuspendCatching Err(IllegalArgumentException("The host namespace is reserved"))
+                }
+                if (!metadata.namespace.matches(Regex("[A-Za-z0-9_.-]+"))) {
+                    return@runSuspendCatching Err(IllegalArgumentException("Invalid plugin namespace"))
+                }
+                if (allPluginList.any { it.packageName != pluginPackage && it.namespace == metadata.namespace }) {
+                    return@runSuspendCatching Err(IllegalArgumentException("Plugin namespace is already in use"))
+                }
                 this@PluginManager.errorPluginMap.remove(pluginPackage)
                 if (synchronized(loadedPlugins) { pluginPackage in loadedPlugins }) {
-                    return@runCatching metadata
+                    return@runSuspendCatching Ok(metadata)
                 }
-                val classLoader = pluginClass.classLoader
-                check(classLoader is PathClassLoader) {
-                    "Failed to get DexClassLoader from plugin class: ${classLoader?.javaClass?.name}"
-                }
+                val classLoader = pluginClass.classLoader as? PathClassLoader ?: return@runSuspendCatching Err(
+                    IllegalStateException("Failed to get PathClassLoader from plugin class: ${pluginClass.name}")
+                )
                 val scope = HostPluginScope()
                 var instance: LightNovelReaderPlugin? = null
+                var activated = false
                 try {
+                    pluginWork.prepare(pluginPackage, scope).getOrElse { return@runSuspendCatching Err(it) }
                     val pluginContext = PluginContext(
                         namespace = metadata.namespace,
                         packageName = packageInfo.packageName,
@@ -482,15 +555,10 @@ class PluginManager @Inject constructor(
                         pluginFile = plugin,
                         assetDir = getPluginAssetDir(pluginDir)
                     )
-                    val created = checkNotNull(
-                        pluginInjector.providePlugin(
-                            pluginClass,
-                            pluginContext,
-                            scope
+                    val created = pluginInjector.providePlugin(pluginClass, pluginContext, scope)
+                        ?: return@runSuspendCatching Err(
+                            IllegalStateException("Failed to create instance of plugin class: ${pluginClass.name}")
                         )
-                    ) {
-                        "Failed to create instance of plugin class: ${pluginClass.name}"
-                    }
                     instance = created
                     created.onLoad()
                     val webDataSourceClassNames = appContext.packageManager
@@ -499,7 +567,7 @@ class PluginManager @Inject constructor(
                         ?.split(";")
                         ?.filter { it.isNotEmpty() }
                         ?: emptyList()
-                    try {
+                    runSuspendCatching {
                         webBookDataSourceManager.loadWebDataSourcesFromClassLoader(
                             classLoader,
                             pluginInjector,
@@ -507,29 +575,26 @@ class PluginManager @Inject constructor(
                             scope,
                             webDataSourceClassNames
                         )
-                    } catch (error: Throwable) {
-                        runCatching {
-                            val enabled = enabledPluginsUserData.getOrDefault(emptyList())
-                            if (pluginPackage in enabled) enabledPluginsUserData.set(enabled - pluginPackage)
-                        }.onErr { cleanup -> if (cleanup !== error) error.addSuppressed(cleanup) }
-                        throw error
+                    }.getOrElse { error ->
+                        disablePlugin(pluginPackage).onErr { cleanup -> if (cleanup !== error) error.addSuppressed(cleanup) }
+                        return@runSuspendCatching Err(error)
                     }
                     synchronized(loadedPlugins) {
                         loadedPlugins[pluginPackage] =
                             LoadedPlugin(pluginContext.id, created, scope)
                     }
-                    metadata
-                } catch (error: Throwable) {
-                    runCatching { instance?.onUnload() }.onErr { cleanup ->
-                        if (cleanup !== error) error.addSuppressed(
-                            cleanup
-                        )
+                    pluginWork.activate(pluginPackage)
+                    activated = true
+                    Ok(metadata)
+                } finally {
+                    if (!activated) {
+                        runCatching { instance?.onUnload() }
+                            .onErr { Log.e(TAG, "Could not unload plugin $pluginPackage after loading failed", it) }
+                        runCatching { scope.close() }
+                            .onErr { Log.e(TAG, "Could not release plugin scope $pluginPackage", it) }
                     }
-                    runCatching { scope.close() }
-                        .onErr { cleanup -> if (cleanup !== error) error.addSuppressed(cleanup) }
-                    throw error
                 }
-            }
+            }.flatten()
         }.onErr { error ->
             Log.e(
                 TAG,
@@ -540,10 +605,55 @@ class PluginManager @Inject constructor(
         }
     }
 
-    suspend fun deletePlugin(packageName: String) {
-        unloadPlugin(packageName)
-        getPluginDir(packageName).deleteRecursively()
+    suspend fun deletePlugin(packageName: String, force: Boolean = false): Result<Unit, Throwable> =
+        pluginLifecycle.withLock {
+            val dir = getPluginDir(packageName)
+            if (packageName in installingPlugins) {
+                return@withLock Err(IllegalStateException("Plugin installation is in progress"))
+            }
+            if (getPluginRemovalMarker(dir).exists()) return@withLock Ok(Unit)
+            if (force) return@withLock forceDeletePlugin(packageName, dir)
+            disablePlugin(packageName).andThen { unloadPluginRuntime(packageName) }
+                .andThen { removePluginFiles(packageName) }
+        }
+
+    private suspend fun forceDeletePlugin(packageName: String, dir: File): Result<Unit, Throwable> =
+        disablePlugin(packageName).andThen {
+            runSuspendCatching {
+                val marker = getPluginRemovalMarker(dir)
+                marker.createNewFile() || marker.isFile
+            }.andThen { recorded ->
+                if (!recorded) return@andThen Err(IOException("Could not record deferred plugin removal"))
+                pluginWork.closeAdmission(packageName)
+                val loaded = synchronized(loadedPlugins) { loadedPlugins.remove(packageName) }
+                loaded?.scope?.deactivate()
+                allPluginList.removeAll { it.packageName == packageName }
+                deferredCleanup.launch {
+                    val stopped = pluginWork.stop(packageName)
+                    pluginWork.awaitWorkers(packageName)
+                    loaded?.scope?.awaitTermination()
+                    val released = loaded?.let(::releaseRuntime) ?: Ok(Unit)
+                    stopped.andThen { released }
+                        .andThen { pluginLifecycle.withLock { removePluginFiles(packageName) } }
+                        .onErr { Log.e(TAG, "Deferred plugin removal failed for $packageName", it) }
+                }
+                Ok(Unit)
+            }
+        }
+
+    private fun removePluginFiles(packageName: String): Result<Unit, Throwable> = runSuspendCatching {
+        val dir = getPluginDir(packageName)
+        val marker = getPluginRemovalMarker(dir)
+        if (!marker.exists()) {
+            dir.deleteRecursively()
+        } else {
+            val contents = dir.listFiles() ?: return@runSuspendCatching false
+            contents.filterNot { it == marker }.all { it.deleteRecursively() } && marker.delete() && dir.delete()
+        }
+    }.andThen { removed ->
+        if (!removed) return@andThen Err(IOException("Could not remove plugin files: $packageName"))
         allPluginList.removeAll { it.packageName == packageName }
+        Ok(Unit)
     }
 
     private fun getPluginMetadata(

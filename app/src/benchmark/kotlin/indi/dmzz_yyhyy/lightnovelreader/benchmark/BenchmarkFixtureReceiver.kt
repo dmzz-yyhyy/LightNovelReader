@@ -229,6 +229,16 @@ class BenchmarkFixtureReceiver : BroadcastReceiver() {
                         "scope=RESOURCES_VERIFIED"
                     }
 
+                    "indi.dmzz_yyhyy.lightnovelreader.benchmark.VERIFY_PLUGIN_WORK" -> {
+                        runBlocking { verifyPluginWork(context) }
+                        "work=VERIFIED"
+                    }
+
+                    "indi.dmzz_yyhyy.lightnovelreader.benchmark.VERIFY_PLUGIN_TRANSFER" -> {
+                        runBlocking { verifyPluginTransfer(context) }
+                        "transfer=VERIFIED"
+                    }
+
                     "indi.dmzz_yyhyy.lightnovelreader.benchmark.VERIFY_TAGS" -> {
                         runBlocking { verifyTags(context) }
                         "tags=VERIFIED"

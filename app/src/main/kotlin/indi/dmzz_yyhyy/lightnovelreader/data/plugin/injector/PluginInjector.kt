@@ -10,6 +10,7 @@ import indi.dmzz_yyhyy.lightnovelreader.data.local.LocalBookDataSource
 import indi.dmzz_yyhyy.lightnovelreader.data.local.room.dao.UserDataDao
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.HostPluginScope
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.TopActivityProvider
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.work.PluginWorkRuntime
 import indi.dmzz_yyhyy.lightnovelreader.data.tag.HostTagManager
 import indi.dmzz_yyhyy.lightnovelreader.data.tag.TagRegistry
 import indi.dmzz_yyhyy.lightnovelreader.data.text.TextProcessingRepository
@@ -25,6 +26,7 @@ import io.nightfish.lightnovelreader.api.image.ImageTransPostProcessingManagerAp
 import io.nightfish.lightnovelreader.api.plugin.LightNovelReaderPlugin
 import io.nightfish.lightnovelreader.api.plugin.PluginContext
 import io.nightfish.lightnovelreader.api.plugin.PluginScope
+import io.nightfish.lightnovelreader.api.plugin.PluginWorkRegistrar
 import io.nightfish.lightnovelreader.api.tag.TagManager
 import io.nightfish.lightnovelreader.api.tag.TagRegistrar
 import io.nightfish.lightnovelreader.api.text.TextProcessingRepositoryApi
@@ -50,7 +52,8 @@ class PluginInjector @Inject constructor(
     private val imageTransPostProcessingManager: ImageTransPostProcessingManager,
     topActivityProvider: TopActivityProvider,
     tagManager: HostTagManager,
-    private val tagRegistry: TagRegistry
+    private val tagRegistry: TagRegistry,
+    private val pluginWork: PluginWorkRuntime
 ) {
     val injectMap = mapOf(
         Context::class.java to appContext,
@@ -115,10 +118,16 @@ class PluginInjector @Inject constructor(
                 provideScoped(render, scope, pluginContext)
             }
         )
-        return provide(
-            clazz,
-            if (pluginContext == null) scoped else scoped + (PluginContext::class.java to pluginContext)
-        )
+        if (pluginContext == null) return provide(clazz, scoped)
+        val pluginBindings = scoped + (PluginContext::class.java to pluginContext)
+        val workRegistrar = pluginWork.registrar(pluginContext.packageName, scope)
+        val injectMap =
+            if (workRegistrar == null) {
+                pluginBindings
+            } else {
+                pluginBindings + (PluginWorkRegistrar::class.java to workRegistrar)
+            }
+        return provide(clazz, injectMap)
     }
 
     fun providePlugin(
