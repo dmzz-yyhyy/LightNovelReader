@@ -8,6 +8,7 @@ import indi.dmzz_yyhyy.lightnovelreader.data.content.ContentComponentRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.image.ImageTransPostProcessingManager
 import indi.dmzz_yyhyy.lightnovelreader.data.local.LocalBookDataSource
 import indi.dmzz_yyhyy.lightnovelreader.data.local.room.dao.UserDataDao
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.ApkPluginResources
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.HostPluginScope
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.TopActivityProvider
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.work.PluginWorkRuntime
@@ -25,6 +26,7 @@ import io.nightfish.lightnovelreader.api.identifier.IdentifierRegistrar
 import io.nightfish.lightnovelreader.api.image.ImageTransPostProcessingManagerApi
 import io.nightfish.lightnovelreader.api.plugin.LightNovelReaderPlugin
 import io.nightfish.lightnovelreader.api.plugin.PluginContext
+import io.nightfish.lightnovelreader.api.plugin.PluginResources
 import io.nightfish.lightnovelreader.api.plugin.PluginScope
 import io.nightfish.lightnovelreader.api.tag.TagManager
 import io.nightfish.lightnovelreader.api.tag.TagRegistrar
@@ -39,21 +41,21 @@ import javax.inject.Singleton
 
 @Singleton
 class PluginInjector @Inject constructor(
-    pluginInjectorProvider: PluginInjectorProvider,
-    @field:ApplicationContext appContext: Context,
-    userDataDataDao: UserDataDao,
-    userDataRepository: UserDataRepository,
+    @field:ApplicationContext private val appContext: Context,
     private val webBookDataSourceManager: WebBookDataSourceManager,
     private val textProcessingRepository: TextProcessingRepository,
+    private val contentComponentRepository: ContentComponentRepository,
+    private val imageTransPostProcessingManager: ImageTransPostProcessingManager,
+    private val tagRegistry: TagRegistry,
+    private val pluginWork: PluginWorkRuntime,
+    pluginInjectorProvider: PluginInjectorProvider,
+    userDataDataDao: UserDataDao,
+    userDataRepository: UserDataRepository,
     bookshelfRepository: BookshelfRepository,
     localBookDataSource: LocalBookDataSource,
     bookRepository: BookRepository,
-    private val contentComponentRepository: ContentComponentRepository,
-    private val imageTransPostProcessingManager: ImageTransPostProcessingManager,
     topActivityProvider: TopActivityProvider,
-    tagManager: HostTagManager,
-    private val tagRegistry: TagRegistry,
-    private val pluginWork: PluginWorkRuntime
+    tagManager: HostTagManager
 ) {
     val injectMap = mapOf(
         Context::class.java to appContext,
@@ -119,7 +121,10 @@ class PluginInjector @Inject constructor(
             }
         )
         if (pluginContext == null) return provide(clazz, scoped)
-        val pluginBindings = scoped + (PluginContext::class.java to pluginContext)
+        val pluginBindings = scoped + mapOf(
+            PluginContext::class.java to pluginContext,
+            PluginResources::class.java to ApkPluginResources(appContext, pluginContext.pluginFile, scope)
+        )
         val workRegistrar = pluginWork.registrar(pluginContext.packageName, scope)
         val injectMap =
             if (workRegistrar == null) {
