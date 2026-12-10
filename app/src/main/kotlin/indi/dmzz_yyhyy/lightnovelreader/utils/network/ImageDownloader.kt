@@ -4,18 +4,24 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
-import androidx.work.ListenableWorker
 import com.github.michaelbull.result.Err
+import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.coroutines.runSuspendCatching
+import com.github.michaelbull.result.flatten
 import com.github.michaelbull.result.onErr
 import com.github.michaelbull.result.onOk
 import indi.dmzz_yyhyy.lightnovelreader.utils.ImageUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
+import kotlin.time.Duration.Companion.milliseconds
 
 class ImageDownloader(
     private val context: Context,
@@ -27,39 +33,40 @@ class ImageDownloader(
 
     data class Task(val file: File, val uri: Uri)
 
-    suspend fun run(): ListenableWorker.Result = withContext(Dispatchers.IO) {
+    suspend fun run(): Result<Unit, Throwable> = withContext(Dispatchers.IO) {
         Log.i("ImageDownloader", "total tasks: ${tasks.size}")
         tasks.forEach { task ->
             val result = downloadWithRetry(task, maxRetry = 3)
             result
                 .onOk { bitmap ->
-                    try {
+                    runSuspendCatching {
                         task.file.parentFile?.mkdirs()
-                        task.file.outputStream().use {
+                        val encoded = task.file.outputStream().use {
                             bitmap.compress(Bitmap.CompressFormat.JPEG, 100, it)
                         }
-                    } catch (e: Exception) {
+                        if (encoded) Ok(Unit) else Err(IOException("Could not encode the downloaded image as JPEG"))
+                    }.flatten().onErr { error ->
                         Log.e(
                             "ImageDownloader",
                             "task $count: file write failed, file=${task.file}",
-                            e
+                            error
                         )
-                        return@withContext ListenableWorker.Result.failure()
+                        return@withContext Err(error)
                     }
                 }
-                .onErr { t ->
-                    Log.e(
-                        "ImageDownloader",
-                        "task $count failed, uri=${task.uri}",
-                        t
-                    )
-                    return@withContext ListenableWorker.Result.failure()
+                .onErr { error ->
+                    if (error is CancellationException) {
+                        cancel(error)
+                    } else {
+                        Log.e("ImageDownloader", "task $count failed, uri=${task.uri}", error)
+                    }
+                    return@withContext Err(error)
                 }
             count++
             onProgress(count, tasks.size)
             Log.i("ImageDownloader", "tasks: $count/${tasks.size}")
         }
-        return@withContext ListenableWorker.Result.success()
+        Ok(Unit)
     }
 
     private suspend fun downloadWithRetry(
@@ -90,7 +97,7 @@ class ImageDownloader(
                     }
                 }
             if (shouldRetry) {
-                delay(500L * (attempt + 1))
+                delay((500L * (attempt + 1)).milliseconds)
             }
         }
         return Err(lastError ?: RuntimeException("unknown error"))

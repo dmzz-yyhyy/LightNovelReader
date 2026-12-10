@@ -8,11 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkInfo
-import androidx.work.WorkManager
-import androidx.work.workDataOf
+import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.map
 import com.github.michaelbull.result.onOk
 import dagger.hilt.android.lifecycle.HiltViewModel
 import indi.dmzz_yyhyy.lightnovelreader.data.book.BookRepository
@@ -20,15 +17,16 @@ import indi.dmzz_yyhyy.lightnovelreader.data.bookshelf.BookshelfRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.download.DownloadProgressRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.download.DownloadType
 import indi.dmzz_yyhyy.lightnovelreader.data.tag.HostTagManager
-import indi.dmzz_yyhyy.lightnovelreader.data.work.ExportBookToEPUBWork
+import indi.dmzz_yyhyy.lightnovelreader.data.work.BookDownloadRequest
+import indi.dmzz_yyhyy.lightnovelreader.data.work.BookDownloadScheduler
+import indi.dmzz_yyhyy.lightnovelreader.data.work.BookDownloadState
 import io.nightfish.lightnovelreader.api.identifier.Identifier
 import io.nightfish.lightnovelreader.api.web.WebDataSourcePriority
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 import javax.inject.Inject
 
 @HiltViewModel
@@ -36,7 +34,7 @@ class DetailViewModel @Inject constructor(
     private val bookRepository: BookRepository,
     private val bookshelfRepository: BookshelfRepository,
     private val downloadProgressRepository: DownloadProgressRepository,
-    private val workManager: WorkManager,
+    private val bookDownloads: BookDownloadScheduler,
     val tagManager: HostTagManager
 ) : ViewModel() {
     private val _uiState = MutableDetailUiState()
@@ -120,43 +118,29 @@ class DetailViewModel @Inject constructor(
         }
     }
 
-    fun cacheBook(bookId: Identifier.Book): Flow<WorkInfo?> {
-        val work = bookRepository.cacheBook(bookId)
-        val isCachedFlow = bookRepository.isCacheBookWorkFlow(work.id)
-        viewModelScope.launch(Dispatchers.IO) {
-            isCachedFlow.collect { workInfo ->
-                if (workInfo?.state == WorkInfo.State.SUCCEEDED) {
+    suspend fun cacheBook(bookId: Identifier.Book): Result<Flow<BookDownloadState>, Throwable> =
+        bookDownloads.enqueue(BookDownloadRequest.Cache(bookId)).map { states ->
+            states.onEach { state ->
+                if (state == BookDownloadState.SUCCEEDED) {
                     _uiState.isCached = bookRepository.getIsBookCached(bookId)
                 }
             }
         }
-        return isCachedFlow
-    }
 
     fun onClickTag(tag: Identifier.Tag) = bookRepository.progressBookTagClick(tag)
 
-
-    fun exportToEpub(uri: Uri, bookId: Identifier.Book, title: String): Flow<WorkInfo?> {
-        val workRequest = OneTimeWorkRequestBuilder<ExportBookToEPUBWork>()
-            .setInputData(
-                workDataOf(
-                    "bookId" to bookId.toString(),
-                    "uri" to uri.toString(),
-                    "title" to title,
-                    "includeImages" to exportSettings.includeImages,
-                    "exportType" to exportSettings.exportType.name,
-                    "selectedVolume" to Json.encodeToString(
-                        ListSerializer(Identifier.Volume.Serializer),
-                        exportSettings.selectedVolumeIds.toList()
-                    )
-                )
-            )
-            .build()
-        workManager.enqueueUniqueWork(
-            ExportBookToEPUBWork.ofId(bookId),
-            ExistingWorkPolicy.KEEP,
-            workRequest
+    suspend fun exportToEpub(
+        uri: Uri,
+        bookId: Identifier.Book,
+        title: String
+    ): Result<Flow<BookDownloadState>, Throwable> = bookDownloads.enqueue(
+        BookDownloadRequest.Export(
+            bookId = bookId,
+            uri = uri,
+            title = title,
+            includeImages = exportSettings.includeImages,
+            exportType = exportSettings.exportType,
+            selectedVolumes = exportSettings.selectedVolumeIds.toList()
         )
-        return workManager.getWorkInfoByIdFlow(workRequest.id)
-    }
+    )
 }

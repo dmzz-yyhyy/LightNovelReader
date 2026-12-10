@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.michaelbull.result.fold
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import indi.dmzz_yyhyy.lightnovelreader.R
@@ -234,28 +235,35 @@ class PluginInstallerDialogViewModel @Inject constructor(
 
     fun confirmDelete() {
         val packageName = mutableUiState.uninstallPluginId
+        val force = mutableUiState.uninstallStep == DeleteStepState.AwaitingForce
         mutableUiState.uninstallStep = DeleteStepState.Working
         mutableUiState.uninstallMessage = context.getString(R.string.plugin_delete_deleting)
 
         currentJob = viewModelScope.launch(Dispatchers.IO) {
-            try {
-                pluginManager.deletePlugin(packageName)
-                withContext(Dispatchers.Main) {
-                    mutableUiState.uninstallStep = DeleteStepState.Completed
-                    mutableUiState.uninstallCompletedSuccess = true
-                    mutableUiState.uninstallCompletedMessage =
-                        context.getString(R.string.plugin_delete_completed)
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Plugin delete failed", e)
-                withContext(Dispatchers.Main) {
-                    mutableUiState.uninstallStep = DeleteStepState.Completed
-                    mutableUiState.uninstallCompletedSuccess = false
-                    mutableUiState.uninstallCompletedMessage = context.getString(
-                        R.string.plugin_delete_failed_with_reason,
-                        getErrorMessage(e)
-                    )
-                }
+            val outcome = pluginManager.deletePlugin(packageName, force)
+            withContext(Dispatchers.Main) {
+                outcome.fold(
+                    success = {
+                        mutableUiState.uninstallStep = DeleteStepState.Completed
+                        mutableUiState.uninstallCompletedSuccess = true
+                        mutableUiState.uninstallCompletedMessage = context.getString(
+                            if (force) R.string.plugin_delete_force_completed else R.string.plugin_delete_completed
+                        )
+                    },
+                    failure = { error ->
+                        Log.e(TAG, "Plugin delete failed", error)
+                        if (error is PluginManager.PluginWorkStillRunning) {
+                            mutableUiState.uninstallStep = DeleteStepState.AwaitingForce
+                            mutableUiState.uninstallMessage = context.getString(R.string.plugin_delete_force_body)
+                        } else {
+                            mutableUiState.uninstallStep = DeleteStepState.Completed
+                            mutableUiState.uninstallCompletedSuccess = false
+                            mutableUiState.uninstallCompletedMessage = context.getString(
+                                R.string.plugin_delete_failed_with_reason, getErrorMessage(error)
+                            )
+                        }
+                    }
+                )
             }
         }
     }

@@ -1,11 +1,15 @@
 package indi.dmzz_yyhyy.lightnovelreader.benchmark
 
+import android.app.job.JobScheduler
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
+import com.github.michaelbull.result.Err
+import com.github.michaelbull.result.get
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -16,9 +20,15 @@ import indi.dmzz_yyhyy.lightnovelreader.data.content.ContentComponentRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.content.component.ErrorContentComponentData
 import indi.dmzz_yyhyy.lightnovelreader.data.image.ImageTransPostProcessingManager
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.HostPluginScope
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.PluginManager
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.injector.PluginInjector
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.work.PluginWorkBackend
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.work.PluginWorkBackendType
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.work.PluginWorkRequest
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.work.PluginWorkRuntime
 import indi.dmzz_yyhyy.lightnovelreader.data.tag.HostTagManager
 import indi.dmzz_yyhyy.lightnovelreader.data.text.TextProcessingRepository
+import indi.dmzz_yyhyy.lightnovelreader.data.userdata.UserDataRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.web.EmptyWebDataSource
 import indi.dmzz_yyhyy.lightnovelreader.data.web.WebBookDataSourceManager
 import io.nightfish.lightnovelreader.api.content.ContentComponentRepositoryApi
@@ -35,18 +45,27 @@ import io.nightfish.lightnovelreader.api.image.ImageTransformation
 import io.nightfish.lightnovelreader.api.plugin.LightNovelReaderPlugin
 import io.nightfish.lightnovelreader.api.plugin.PluginContext
 import io.nightfish.lightnovelreader.api.plugin.PluginScope
+import io.nightfish.lightnovelreader.api.plugin.PluginWorkState
 import io.nightfish.lightnovelreader.api.tag.CommonTags
 import io.nightfish.lightnovelreader.api.tag.TagRegistrar
 import io.nightfish.lightnovelreader.api.text.TextProcessingRepositoryApi
 import io.nightfish.lightnovelreader.api.text.TextProcessor
+import io.nightfish.lightnovelreader.api.userdata.UserDataPath
 import io.nightfish.lightnovelreader.api.web.WebBookDataSource
 import io.nightfish.lightnovelreader.api.web.WebBookDataSourceManagerApi
 import io.nightfish.lightnovelreader.api.web.WebDataSource
 import io.nightfish.lightnovelreader.api.web.WebDataSourceItem
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
@@ -55,6 +74,8 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import org.dom4j.DocumentHelper
 import java.io.File
+import java.io.IOException
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
 @EntryPoint
@@ -66,6 +87,112 @@ interface PluginScopeBenchmarkAccess {
     fun images(): ImageTransPostProcessingManager
     fun content(): ContentComponentRepository
     fun sources(): WebBookDataSourceManager
+    fun work(): PluginWorkRuntime
+    fun workBackend(): PluginWorkBackend
+    fun userData(): UserDataRepository
+    fun plugins(): PluginManager
+}
+
+internal suspend fun verifyPluginWork(context: Context) = withTimeout(9_000L) {
+    val access = EntryPointAccessors.fromApplication(context, PluginScopeBenchmarkAccess::class.java)
+    val owner = "fixture.plugin_work"
+    val runtime = access.work()
+    val plugins = access.plugins()
+    val resource = plugins.getPluginDir(owner).apply { mkdirs() }.resolve("test-resource")
+    resource.writeText("used by the running task")
+    val scope = HostPluginScope()
+    val entered = CompletableDeferred<Unit>()
+    val cleaning = CompletableDeferred<Unit>()
+    val finishCleanup = CompletableDeferred<Unit>()
+    try {
+        check(runtime.prepare(owner, scope).isOk)
+        val registrar = checkNotNull(runtime.registrar(owner, scope))
+        val reason = IOException("fixture error")
+        val failing = checkNotNull(registrar.registerWork("fail", String.serializer()) { input ->
+            check(input == "serialized input")
+            Err(reason)
+        }.get())
+        val blocked = checkNotNull(registrar.registerWork("block", Unit.serializer()) {
+            entered.complete(Unit)
+            try {
+                awaitCancellation()
+            } finally {
+                withContext(NonCancellable) {
+                    cleaning.complete(Unit)
+                    finishCleanup.await()
+                    check(resource.isFile)
+                }
+            }
+        }.get())
+        runtime.activate(owner)
+        val failed = checkNotNull(failing.enqueue("serialized input").get())
+        val failureState = failed.state.first { it is PluginWorkState.Failed } as PluginWorkState.Failed
+        check(failureState.cause === reason)
+
+        val active = checkNotNull(blocked.enqueue(Unit).get())
+        entered.await()
+        check(plugins.deletePlugin(owner, force = true).isOk)
+        cleaning.await()
+        check(resource.isFile)
+        check(blocked.enqueue(Unit).isErr)
+        finishCleanup.complete(Unit)
+        active.state.first { it == PluginWorkState.Cancelled }
+        while (resource.exists()) delay(20)
+    } finally {
+        finishCleanup.complete(Unit)
+        scope.close()
+    }
+}
+
+internal suspend fun verifyPluginTransfer(context: Context) = withTimeout(9_000L) {
+    val access = EntryPointAccessors.fromApplication(context, PluginScopeBenchmarkAccess::class.java)
+    val owner = "fixture.plugin_transfer"
+    val scope = HostPluginScope()
+    val runtime = access.work()
+    val backend = access.workBackend()
+    val useUidt = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+    val generation = UUID.randomUUID().toString()
+    val progressed = CompletableDeferred<Unit>()
+    val cleaned = CompletableDeferred<Unit>()
+    try {
+        check(runtime.prepare(owner, scope).isOk)
+        access.userData().userData(UserDataPath("plugin.work.generation.$owner", String.serializer())).set(generation)
+        val registrar = checkNotNull(runtime.registrar(owner, scope))
+        check(registrar.registerTransfer("download", String.serializer()) { input, progress ->
+            check(input == "file")
+            try {
+                check(progress.report(1, 2).isOk)
+                progressed.complete(Unit)
+                awaitCancellation()
+            } finally {
+                cleaned.complete(Unit)
+            }
+        }.isOk)
+        runtime.activate(owner)
+        val request = PluginWorkRequest(
+            id = UUID.randomUUID().toString(), owner = owner, generation = generation,
+            name = "download", payload = Json.encodeToString("file"),
+            backend = if (useUidt) PluginWorkBackendType.UIDT else PluginWorkBackendType.FOREGROUND_WORK,
+            title = "Benchmark plugin download"
+        )
+        val scheduled = backend.enqueue(request)
+        check(scheduled.isOk) { scheduled.toString() }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val jobScheduler = context.getSystemService(JobScheduler::class.java).forNamespace("plugin_transfers")
+            check(jobScheduler.allPendingJobs.any {
+                it.isUserInitiated && it.extras.getString(PluginWorkRequest.INSTANCE_ID) == request.id
+            })
+            check(backend.cancel(request).isOk)
+            check(jobScheduler.allPendingJobs.none { it.extras.getString(PluginWorkRequest.INSTANCE_ID) == request.id })
+        } else {
+            progressed.await()
+            check(backend.cancel(request).isOk)
+            cleaned.await()
+        }
+    } finally {
+        runtime.stop(owner)
+        scope.close()
+    }
 }
 
 private object ScopeFixtureIds {

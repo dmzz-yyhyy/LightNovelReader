@@ -1013,6 +1013,7 @@ private fun QuickOperationsBlock(
     val cloud = painterResource(R.drawable.cloud_download_24px)
     val filledCloud = painterResource(R.drawable.filled_cloud_download_24px)
     val info = painterResource(R.drawable.info_24px)
+    val cacheProgress = downloadItem?.progress?.takeIf { it in 0f..<1f }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -1041,21 +1042,21 @@ private fun QuickOperationsBlock(
         if (isCached) {
             QuickOperationButton(
                 icon = filledCloud,
-                title = if (downloadItem == null || downloadItem.progress == 1f)
+                title = if (cacheProgress == null)
                     stringResource(R.string.cached)
                 else
-                    "${(downloadItem.progress * 100).toInt()}%",
+                    "${(cacheProgress * 100).toInt()}%",
                 onClick = { },
                 modifier = Modifier.weight(1f)
             )
         } else {
             QuickOperationButton(
                 icon = cloud,
-                title = if (downloadItem == null)
+                title = if (cacheProgress == null)
                     stringResource(R.string.cached_false)
                 else
-                    "${(downloadItem.progress * 100).toInt()}%",
-                onClick = if (downloadItem == null) onClickCache else {
+                    "${(cacheProgress * 100).toInt()}%",
+                onClick = if (cacheProgress == null) onClickCache else {
                     {}
                 },
                 modifier = Modifier.weight(1f)

@@ -311,9 +311,7 @@ fun DeleteProgressDialog(
 ) {
     AlertDialog(
         onDismissRequest = {
-            if (uiState.uninstallStep == DeleteStepState.Confirming ||
-                uiState.uninstallStep == DeleteStepState.Completed
-            ) onClose()
+            if (uiState.uninstallStep != DeleteStepState.Working) onClose()
         },
         title = {
             Row(
@@ -334,7 +332,7 @@ fun DeleteProgressDialog(
                     label = "delete_icon"
                 ) { step ->
                     when (step) {
-                        DeleteStepState.Confirming -> {
+                        DeleteStepState.Confirming, DeleteStepState.AwaitingForce -> {
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
@@ -419,9 +417,8 @@ fun DeleteProgressDialog(
                 }
 
                 val msg = when (uiState.uninstallStep) {
-                    DeleteStepState.Confirming -> uiState.uninstallMessage
+                    DeleteStepState.Confirming, DeleteStepState.AwaitingForce, DeleteStepState.Working -> uiState.uninstallMessage
                     DeleteStepState.Completed -> uiState.uninstallCompletedMessage
-                    DeleteStepState.Working -> uiState.uninstallMessage
                 }
 
                 Text(
@@ -441,6 +438,12 @@ fun DeleteProgressDialog(
                     }
                 }
 
+                DeleteStepState.AwaitingForce -> {
+                    FilledTonalButton(onClick = onConfirmDelete) {
+                        Text(text = stringResource(R.string.plugin_delete_force))
+                    }
+                }
+
                 DeleteStepState.Completed -> {
                     FilledTonalButton(onClick = onClose) {
                         Text(text = stringResource(AndroidR.string.ok))
@@ -455,7 +458,7 @@ fun DeleteProgressDialog(
             }
         },
         dismissButton = {
-            if (uiState.uninstallStep == DeleteStepState.Confirming) {
+            if (uiState.uninstallStep == DeleteStepState.Confirming || uiState.uninstallStep == DeleteStepState.AwaitingForce) {
                 OutlinedButton(onClick = onClose) {
                     Text(text = stringResource(AndroidR.string.cancel))
                 }

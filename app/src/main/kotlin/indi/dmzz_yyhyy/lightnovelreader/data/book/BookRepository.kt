@@ -1,11 +1,6 @@
 package indi.dmzz_yyhyy.lightnovelreader.data.book
 
 import android.util.Log
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequest
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.workDataOf
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.map
@@ -16,7 +11,6 @@ import indi.dmzz_yyhyy.lightnovelreader.data.bookshelf.BookshelfRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.local.LocalBookDataSource
 import indi.dmzz_yyhyy.lightnovelreader.data.text.TextProcessingRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.web.WebBookDataSourceProvider
-import indi.dmzz_yyhyy.lightnovelreader.data.work.CacheBookWork
 import io.nightfish.lightnovelreader.api.book.BookInformation
 import io.nightfish.lightnovelreader.api.book.BookRepositoryApi
 import io.nightfish.lightnovelreader.api.book.BookVolumes
@@ -28,7 +22,6 @@ import io.nightfish.lightnovelreader.api.web.WebDataSourcePriority
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,8 +30,7 @@ class BookRepository @Inject constructor(
     private val webBookDataSourceProvider: WebBookDataSourceProvider,
     private val localBookDataSource: LocalBookDataSource,
     private val bookshelfRepository: BookshelfRepository,
-    private val textProcessingRepository: TextProcessingRepository,
-    private val workManager: WorkManager
+    private val textProcessingRepository: TextProcessingRepository
 ) : BookRepositoryApi {
     companion object {
         private const val TAG = "BookRepository"
@@ -160,24 +152,6 @@ class BookRepository @Inject constructor(
         update: (UserReadingData) -> UserReadingData
     ) {
         localBookDataSource.updateUserReadingData(id, update)
-    }
-
-    fun isCacheBookWorkFlow(workId: UUID) = workManager.getWorkInfoByIdFlow(workId)
-
-    fun cacheBook(bookId: Identifier.Book): OneTimeWorkRequest {
-        val workRequest = OneTimeWorkRequestBuilder<CacheBookWork>()
-            .setInputData(
-                workDataOf(
-                    "bookId" to bookId.toString()
-                )
-            )
-            .build()
-        workManager.enqueueUniqueWork(
-            CacheBookWork.ofId(bookId),
-            ExistingWorkPolicy.KEEP,
-            workRequest
-        )
-        return workRequest
     }
 
     override suspend fun getIsBookCached(bookId: Identifier.Book): Boolean {

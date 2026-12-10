@@ -16,6 +16,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.github.michaelbull.result.andThen
+import com.github.michaelbull.result.coroutines.runSuspendCatching
 import com.github.michaelbull.result.onErr
 import com.github.michaelbull.result.onOk
 import indi.dmzz_yyhyy.lightnovelreader.R
@@ -119,40 +121,24 @@ private fun NavEntryScope.imageViewerDialog() {
                         imageUri = entry.imageUri.toUri(),
                         context = context,
                         header = viewModel.imageHeader
-                    ).onOk { bitmap ->
-                        val result = runCatching {
-                            context.contentResolver.openOutputStream(targetUri)?.use { out ->
-                                bitmap.compress(
-                                    Bitmap.CompressFormat.PNG,
-                                    100,
-                                    out
-                                )
-                            } ?: error("Cannot open output stream")
-                        }
-                        result.onSuccess {
-                            withContext(Dispatchers.Main) {
-                                Toast.makeText(
-                                    context,
-                                    savedToPicturesDir,
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
-                        }.onFailure {
-                            withContext(Dispatchers.Main) {
-                                Toast.makeText(
-                                    context,
-                                    saveFailed,
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                    ).andThen { bitmap ->
+                        runSuspendCatching {
+                            checkNotNull(context.contentResolver.openOutputStream(targetUri)) {
+                                "Cannot open the image destination"
+                            }.use { out ->
+                                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                                    "Could not encode the image as PNG"
+                                }
                             }
                         }
-                    }.onErr {
+                    }.onOk {
                         withContext(Dispatchers.Main) {
-                            Toast.makeText(
-                                context,
-                                saveFailed,
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            Toast.makeText(context, savedToPicturesDir, Toast.LENGTH_LONG).show()
+                        }
+                    }.onErr { error ->
+                        Log.e("ImageViewer", "Failed to save the selected image", error)
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(context, saveFailed, Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
@@ -167,31 +153,21 @@ private fun NavEntryScope.imageViewerDialog() {
                         imageUri = entry.imageUri.toUri(),
                         context = context,
                         header = viewModel.imageHeader
-                    ).onOk {
-                        coroutineScope.launch {
-                            saveBitmapAsPng(context, it)
-                                .onOk { path ->
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.saved_to_pictures_dir, path),
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
-                                .onErr {
-                                    Toast.makeText(
-                                        context,
-                                        saveFailed,
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
+                    ).andThen { bitmap ->
+                        saveBitmapAsPng(context, bitmap)
+                    }.onOk { path ->
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.saved_to_pictures_dir, path),
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
-                    }.onErr {
-                        Log.d("ImageViewer", "Failed to save image: ${it.message}")
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.save_failed),
-                            Toast.LENGTH_SHORT
-                        ).show()
+                    }.onErr { error ->
+                        Log.e("ImageViewer", "Failed to save the image", error)
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(context, saveFailed, Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
             },

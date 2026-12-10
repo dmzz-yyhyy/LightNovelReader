@@ -56,17 +56,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.valentinilk.shimmer.shimmer
-import indi.dmzz_yyhyy.lightnovelreader.ui.components.rememberLoadingSkeletonShimmer
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.michaelbull.result.onErr
 import com.github.michaelbull.result.onOk
+import com.valentinilk.shimmer.shimmer
 import indi.dmzz_yyhyy.lightnovelreader.R
 import indi.dmzz_yyhyy.lightnovelreader.data.download.DownloadItem
-import indi.dmzz_yyhyy.lightnovelreader.ui.components.Cover
 import indi.dmzz_yyhyy.lightnovelreader.ui.components.BookInformationErrorCover
+import indi.dmzz_yyhyy.lightnovelreader.ui.components.Cover
 import indi.dmzz_yyhyy.lightnovelreader.ui.components.EmptyPage
+import indi.dmzz_yyhyy.lightnovelreader.ui.components.rememberLoadingSkeletonShimmer
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.data.MenuOptions
 import indi.dmzz_yyhyy.lightnovelreader.utils.formTime
 import indi.dmzz_yyhyy.lightnovelreader.utils.navigationBarSpacer
@@ -424,8 +424,19 @@ private fun Card(
     downloadItem: DownloadItem,
     onClickCancel: () -> Unit
 ) {
+    val progress = downloadItem.progress
+    val isInProgress = progress in 0f..<1f
+    val progressLabel = when {
+        progress < 0f -> stringResource(R.string.download_item_failed, downloadItem.type.typeName)
+        progress >= 1f -> stringResource(R.string.download_item_finished, downloadItem.type.typeName)
+        else -> stringResource(
+            R.string.download_item_progress,
+            formTime(downloadItem.startTime),
+            (progress * 100).toInt()
+        )
+    }
     val progressAnim by animateFloatAsState(
-        targetValue = downloadItem.progress,
+        targetValue = progress.coerceIn(0f, 1f),
         animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
         label = "",
     )
@@ -474,22 +485,7 @@ private fun Card(
                     )
                     Box(Modifier.width(10.dp))
                     Text(
-                        text =
-                            if (downloadItem.progress < 1)
-                                stringResource(
-                                    R.string.download_item_progress,
-                                    formTime(downloadItem.startTime),
-                                    (downloadItem.progress * 100).toInt()
-                                )
-                            else if (downloadItem.progress > 0)
-                                stringResource(
-                                    R.string.download_item_finished,
-                                    downloadItem.type.typeName
-                                )
-                            else stringResource(
-                                R.string.download_item_failed,
-                                downloadItem.type.typeName
-                            ),
+                        text = progressLabel,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodyMedium,
@@ -498,7 +494,7 @@ private fun Card(
                         color = MaterialTheme.colorScheme.secondary
                     )
                 }
-                if (downloadItem.progress < 1)
+                if (isInProgress)
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth(),
                         progress = { progressAnim },
@@ -554,14 +550,7 @@ private fun Card(
                     )
                     Box(Modifier.width(10.dp))
                     Text(
-                        text = if (downloadItem.progress < 1) stringResource(
-                            R.string.download_item_progress,
-                            formTime(downloadItem.startTime),
-                            (downloadItem.progress * 100).toInt()
-                        ) else if (downloadItem.progress > 0) stringResource(
-                            R.string.download_item_finished,
-                            downloadItem.type.typeName
-                        ) else stringResource(R.string.download_item_failed, downloadItem.type.typeName),
+                        text = progressLabel,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodyMedium,
@@ -570,7 +559,7 @@ private fun Card(
                         color = MaterialTheme.colorScheme.secondary
                     )
                 }
-                if (downloadItem.progress < 1) {
+                if (isInProgress) {
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth(),
                         progress = { progressAnim }

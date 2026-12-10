@@ -52,8 +52,7 @@ fun NavEntryScope.settingsPluginManagerDetailDestination() {
                 ) {
                     if (it == SnackbarResult.ActionPerformed) {
                         coroutineScope.launch {
-                            viewModel.unloadDisabledPlugins()
-                            restart(context)
+                            if (viewModel.closeDisabledPluginsForRestart().isOk) restart(context)
                         }
                     }
                 }

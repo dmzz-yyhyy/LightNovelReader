@@ -17,4 +17,15 @@ class PluginScopeScenarios : BenchmarkTestCase() {
     fun childScopesAndResourcesCloseDespiteCleanupFailures() {
         fixtureAction("VERIFY_PLUGIN_SCOPE_RESOURCES", "scope=RESOURCES_VERIFIED")
     }
+
+    @Test
+    fun pluginWorkRetainsFailureAndDefersForcedRemovalUntilCleanup() {
+        fixtureAction("VERIFY_PLUGIN_WORK", "work=VERIFIED")
+    }
+
+    @Test
+    fun pluginTransferRunsOnThePlatformBackend() {
+        launchApp()
+        fixtureAction("VERIFY_PLUGIN_TRANSFER", "transfer=VERIFIED")
+    }
 }

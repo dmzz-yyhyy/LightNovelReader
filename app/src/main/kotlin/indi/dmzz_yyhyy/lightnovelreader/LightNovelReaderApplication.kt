@@ -4,12 +4,12 @@ import android.app.Application
 import android.content.Context
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
-import androidx.work.WorkManager
 import dagger.hilt.android.HiltAndroidApp
 import indi.dmzz_yyhyy.lightnovelreader.data.local.LocalDataManager
 import indi.dmzz_yyhyy.lightnovelreader.data.logging.LoggerRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.PluginManager
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.store.PluginUpdateCheckRepository
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.work.PluginWorkRuntime
 import indi.dmzz_yyhyy.lightnovelreader.data.userdata.UserDataRepository
 import indi.dmzz_yyhyy.lightnovelreader.utils.analytics.MatomoAnalytics
 import io.nightfish.lightnovelreader.api.userdata.UserDataPath
@@ -33,6 +33,8 @@ class LightNovelReaderApplication : Application(), Configuration.Provider {
     lateinit var userDataRepository: UserDataRepository
     @Inject
     lateinit var pluginManager: PluginManager
+    @Inject
+    lateinit var pluginWork: PluginWorkRuntime
     @Inject
     lateinit var pluginUpdateCheckRepository: PluginUpdateCheckRepository
     @Inject
@@ -60,8 +62,12 @@ class LightNovelReaderApplication : Application(), Configuration.Provider {
         }
         // We have to ensure the plugin load before the activity start up, so we use run blocking here though it will block the main thread
         runBlocking {
-            localDataManager.migrateSourceArchives()
-            pluginManager.initAllPlugin()
+            try {
+                localDataManager.migrateSourceArchives()
+                pluginManager.initAllPlugin()
+            } finally {
+                pluginWork.startupFinished()
+            }
         }
         coroutineScope.launch(Dispatchers.IO) {
             matomoAnalytics.initialize()
@@ -71,6 +77,5 @@ class LightNovelReaderApplication : Application(), Configuration.Provider {
                 userDataRepository.userData(UserDataPath.Settings.Data.IsUseProxy)
                     .getOrDefault(false)
         }
-        WorkManager.getInstance(this).cancelAllWork()
     }
 }

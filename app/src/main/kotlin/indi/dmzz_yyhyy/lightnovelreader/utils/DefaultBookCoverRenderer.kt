@@ -78,9 +78,9 @@ object DefaultBookCoverRenderer {
         context: Context,
         file: File,
         title: String
-    ) {
+    ): Boolean {
         file.parentFile?.mkdirs()
-        file.outputStream().use {
+        return file.outputStream().use {
             val format = if (file.extension.equals("png", ignoreCase = true)) {
                 Bitmap.CompressFormat.PNG
             } else {

@@ -127,6 +127,7 @@
     <string name="reading_stats_load_failed">Failed to load reading statistics.</string>
 
     <!-- Snackbar Hints -->
+    <string name="cache_book_notification_channel_name">Book caching</string>
     <string name="cache_book_started">Caching started: %1$s</string>
     <string name="cache_book_running">This book is currently caching</string>
     <string name="cache_book_finished">Cache completed successfully</string>
@@ -148,6 +149,16 @@
     <string name="app_updates">Updates</string>
     <string name="settings_auto_check_updates">Auto Check for Updates</string>
     <string name="settings_auto_check_updates_desc">Enable automatic update checks upon app launch</string>
+    <string name="app_update_checking_platform">Checking for updates from %1$s…</string>
+    <string name="app_update_available">%1$s | Update available: %2$s</string>
+    <string name="app_update_up_to_date">%1$s | Up to date (remote version: %2$s)</string>
+    <string name="app_update_check_failed">%1$s | Update check failed: %2$s</string>
+    <string name="app_update_downloading">Downloading update…</string>
+    <string name="app_update_download_progress">Downloading update… %1$d%%</string>
+    <string name="app_update_merging">Preparing update file…</string>
+    <string name="app_update_download_complete">Update download complete</string>
+    <string name="app_update_download_failed">Update download failed</string>
+    <string name="app_update_download_failed_with_reason">Update download failed: %1$s</string>
     <string name="settings_update_channel">Test Update Channel</string>
     <string name="settings_update_channel_desc">Join the Beta program to experience upcoming features before the stable release and share your feedback</string>
     <string name="settings_get_updates">Check for Updates</string>
@@ -256,6 +267,7 @@
     <string name="settings_auto_proxy_desc">Automatically fetch proxy IPs from the internet, <b>but this may allow the books you browse to be intercepted</b></string>
     <string name="book_manager_title">Book Manager</string>
     <string name="book_manager_tab_downloads">Downloads</string>
+    <string name="book_manager_cancel_failed">Could not cancel the download: %1$s</string>
     <string name="book_manager_tab_local_books">Local books</string>
     <string name="book_manager_sort_reverse">Reverse order</string>
     <string name="book_manager_selected_count">%1$d selected</string>
@@ -625,6 +637,12 @@
     <string name="plugin_delete_deleting">Deleting…</string>
     <string name="plugin_delete_completed">Deletion complete</string>
     <string name="plugin_delete_failed_with_reason">Deletion failed: %1$s</string>
+    <string name="plugin_delete_force">Finish removal</string>
+    <string name="plugin_delete_force_body">Plugin tasks are still cleaning up. You can finish removal now and the remaining files will be removed once the tasks exit.</string>
+    <string name="plugin_delete_force_completed">Plugin removed. Files still in use will be cleaned up later.</string>
+    <string name="plugin_unload_failed_with_reason">Could not unload the plugin: %1$s</string>
+    <string name="plugin_transfer_notification_channel">Plugin downloads</string>
+    <string name="plugin_transfer_notification_progress">Downloading…</string>
     <string name="plugin_update_url_missing">Update URL not configured</string>
     <string name="plugin_update_check_failed_with_reason">Update check failed: %1$s</string>
     <string name="plugin_update_available_with_version">New version found: %1$s (%2$d)</string>

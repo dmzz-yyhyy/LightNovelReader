@@ -19,6 +19,7 @@ class HostPluginScope private constructor(
 
     @Volatile
     private var active = true
+    private var closed = false
 
     override val coroutineScope = CoroutineScope(job + Dispatchers.Default)
     override val isActive: Boolean get() = active && parent?.isActive != false
@@ -37,9 +38,17 @@ class HostPluginScope private constructor(
         }
     }
 
+    fun deactivate() {
+        synchronized(lock) { active = false }
+        job.cancel()
+    }
+
+    suspend fun awaitTermination() = job.join()
+
     override fun close() {
         val pending = synchronized(lock) {
-            if (!active) return
+            if (closed) return
+            closed = true
             active = false
             cleanups.asReversed().toList().also { cleanups.clear() }
         }

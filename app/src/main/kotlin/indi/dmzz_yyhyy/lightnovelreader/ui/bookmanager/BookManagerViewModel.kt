@@ -1,20 +1,20 @@
 package indi.dmzz_yyhyy.lightnovelreader.ui.bookmanager
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
-import androidx.work.WorkManager
+import com.github.michaelbull.result.onErr
+import com.github.michaelbull.result.onOk
 import dagger.hilt.android.lifecycle.HiltViewModel
 import indi.dmzz_yyhyy.lightnovelreader.data.book.BookRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.download.DownloadItem
 import indi.dmzz_yyhyy.lightnovelreader.data.download.DownloadProgressRepository
-import indi.dmzz_yyhyy.lightnovelreader.data.download.DownloadType
 import indi.dmzz_yyhyy.lightnovelreader.data.local.room.LightNovelReaderDatabase
 import indi.dmzz_yyhyy.lightnovelreader.data.storage.StorageUsageRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.storage.StorageUsageSnapshot
 import indi.dmzz_yyhyy.lightnovelreader.data.web.WebBookDataSourceProvider
-import indi.dmzz_yyhyy.lightnovelreader.data.work.CacheBookWork
-import indi.dmzz_yyhyy.lightnovelreader.data.work.ExportBookToEPUBWork
+import indi.dmzz_yyhyy.lightnovelreader.data.work.BookDownloadScheduler
 import io.nightfish.lightnovelreader.api.identifier.Identifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -30,11 +30,13 @@ class BookManagerViewModel @Inject constructor(
     private val downloadProgressRepository: DownloadProgressRepository,
     private val database: LightNovelReaderDatabase,
     private val storageUsageRepository: StorageUsageRepository,
-    val workManager: WorkManager
+    private val bookDownloads: BookDownloadScheduler
 ) : ViewModel() {
     val downloadItemIdList get() = downloadProgressRepository.downloadItemIdList
     private val _clearedItemsFlow = MutableSharedFlow<Int>()
     val clearedItemsFlow = _clearedItemsFlow.asSharedFlow()
+    private val _cancelFailures = MutableSharedFlow<Throwable>()
+    val cancelFailures = _cancelFailures.asSharedFlow()
     val localBookManagerUiState = MutableLocalBookManagerUiState(
         load = ::loadLocalBooks,
         setSort = ::setLocalBookSort,
@@ -51,6 +53,11 @@ class BookManagerViewModel @Inject constructor(
     )
 
     init {
+        viewModelScope.launch {
+            bookDownloads.restorePendingDownloads().onErr { error ->
+                Log.e("BookManager", "Could not restore pending downloads", error)
+            }
+        }
         viewModelScope.launch(Dispatchers.IO) {
             storageUsageRepository.getCachedSnapshot()?.let { updateLocalBooks(it, false) }
             refreshLocalBooks()
@@ -58,13 +65,14 @@ class BookManagerViewModel @Inject constructor(
     }
 
     fun onClickCancel(item: DownloadItem) {
-        workManager.cancelUniqueWork(
-            when (item.type) {
-                DownloadType.EPUB_EXPORT -> ExportBookToEPUBWork.ofId(item.bookId)
-                DownloadType.CACHE -> CacheBookWork.ofId(item.bookId)
-            }
-        )
-        downloadProgressRepository.removeExportItem(item)
+        viewModelScope.launch {
+            bookDownloads.cancel(item.type, item.bookId)
+                .onOk { downloadProgressRepository.removeExportItem(item) }
+                .onErr { error ->
+                    Log.e("BookManager", "Could not cancel ${item.type} for ${item.bookId}", error)
+                    _cancelFailures.emit(error)
+                }
+        }
     }
 
     fun onClickClearCompleted() = downloadProgressRepository.clearCompleted()

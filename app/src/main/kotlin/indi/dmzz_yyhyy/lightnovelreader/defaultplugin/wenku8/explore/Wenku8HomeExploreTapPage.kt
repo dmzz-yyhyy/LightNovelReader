@@ -1,6 +1,7 @@
 package indi.dmzz_yyhyy.lightnovelreader.defaultplugin.wenku8.explore
 
 import androidx.core.net.toUri
+import com.github.michaelbull.result.get
 import indi.dmzz_yyhyy.lightnovelreader.defaultplugin.wenku8.Wenku8Api
 import io.nightfish.lightnovelreader.api.explore.ExploreBooksRow
 import io.nightfish.lightnovelreader.api.explore.ExploreDisplayBook
@@ -18,7 +19,7 @@ class Wenku8HomeExploreTapPage(
 
     override fun getRowsFlow(): Flow<List<ExploreBooksRow>> = flow {
         val rows = mutableListOf<ExploreBooksRow>()
-        val soup = wenku8Api.getWithWenku8Cookie(host).component1()
+        val soup = wenku8Api.getWithWenku8Cookie(host).get() ?: return@flow
         (0..2).forEach { index ->
             rows.add(getBooksRow(index, soup))
             emit(rows)

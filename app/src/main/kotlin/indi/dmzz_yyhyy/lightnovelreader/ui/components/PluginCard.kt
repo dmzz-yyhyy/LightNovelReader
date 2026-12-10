@@ -63,6 +63,7 @@ fun PluginCard(
     pluginInfo: PluginMetadata,
     pluginFile: File,
     updateVersionName: String? = null,
+    updateCheckFailure: Throwable? = null,
     onClickDetail: (String) -> Unit,
     onClickSwitch: (PluginMetadata) -> Unit,
     onClickDelete: (id: String, uninstall: Boolean) -> Unit,
@@ -209,6 +210,16 @@ fun PluginCard(
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis
                     )
+                    updateCheckFailure?.let { error ->
+                        Text(
+                            text = stringResource(
+                                R.string.plugin_update_check_failed_with_reason,
+                                error.localizedMessage ?: error.javaClass.simpleName
+                            ),
+                            style = typography.labelMedium,
+                            color = colorScheme.error
+                        )
+                    }
                 }
 
                 Spacer(Modifier.width(4.dp))

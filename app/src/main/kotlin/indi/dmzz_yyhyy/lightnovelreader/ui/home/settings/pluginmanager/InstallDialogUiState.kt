@@ -52,6 +52,7 @@ enum class InstallStepState {
 enum class DeleteStepState {
     Confirming,
     Working,
+    AwaitingForce,
     Completed
 }
 
