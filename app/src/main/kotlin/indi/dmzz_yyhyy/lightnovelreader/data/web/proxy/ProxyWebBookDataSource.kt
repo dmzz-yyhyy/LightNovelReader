@@ -6,10 +6,16 @@ import io.nightfish.lightnovelreader.api.book.ChapterContent
 import io.nightfish.lightnovelreader.api.book.Volume
 import io.nightfish.lightnovelreader.api.identifier.Identifier
 import io.nightfish.lightnovelreader.api.web.WebBookDataSource
+import io.nightfish.lightnovelreader.api.web.WebDataSourcePriority
 
 interface ProxyWebBookDataSource : PriorityWebBookDataSource {
     override val origin: WebBookDataSource get() = proxiedWebBookDataSource.origin
     val proxiedWebBookDataSource: ProxyWebBookDataSource
+    suspend fun <T> withPriority(
+        priority: WebDataSourcePriority,
+        block: suspend () -> T
+    ): T = proxiedWebBookDataSource.withPriority(priority, block)
+
     override val id get() = origin.id
     override val permits get() = origin.permits
     override fun onLoad() = origin.onLoad()

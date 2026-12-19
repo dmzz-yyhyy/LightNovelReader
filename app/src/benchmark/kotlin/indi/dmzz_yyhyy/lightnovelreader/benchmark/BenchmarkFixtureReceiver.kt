@@ -229,6 +229,12 @@ class BenchmarkFixtureReceiver : BroadcastReceiver() {
                         "scope=RESOURCES_VERIFIED"
                     }
 
+                    "indi.dmzz_yyhyy.lightnovelreader.benchmark.VERIFY_BATCH_CACHE" -> {
+                        val scenario = checkNotNull(intent.getStringExtra("scenario"))
+                        runBlocking { verifyBatchCache(context, scenario) }
+                        "cache=$scenario"
+                    }
+
                     "indi.dmzz_yyhyy.lightnovelreader.benchmark.VERIFY_PLUGIN_WORK" -> {
                         runBlocking { verifyPluginWork(context) }
                         "work=VERIFIED"
