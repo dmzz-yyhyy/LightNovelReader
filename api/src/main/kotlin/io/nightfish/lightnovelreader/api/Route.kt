@@ -175,8 +175,8 @@ sealed interface Route : NavKey {
 
             /** 数据源切换界面路由组 */
             @Serializable
-            object SourceChange {
-                /** 数据源切换列表界面路由 */
+            object DataSource {
+                /** 数据源列表界面路由 */
                 @Serializable
                 object List : Route
 
@@ -187,7 +187,7 @@ sealed interface Route : NavKey {
                  */
                 @Serializable
                 data class Settings(
-                    val sourceId: String
+                    val sourceId : String
                 ) : Route
             }
 
@@ -207,7 +207,7 @@ sealed interface Route : NavKey {
             @Serializable
             object Licenses : Route
 
-            /** 支持格式信息界面路由 */
+            /** 支持格式设置界面路由 */
             @Serializable
             object Formats : Route
         }

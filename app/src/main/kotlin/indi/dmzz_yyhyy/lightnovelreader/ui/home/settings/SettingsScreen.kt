@@ -1,7 +1,6 @@
 package indi.dmzz_yyhyy.lightnovelreader.ui.home.settings
 
 import android.net.Uri
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,7 +42,6 @@ import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.list.UpdatesSettingsLis
 import indi.dmzz_yyhyy.lightnovelreader.utils.bottomBarSpacer
 import indi.dmzz_yyhyy.lightnovelreader.utils.navigationBarSpacer
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun SettingsScreen(
     settingState: SettingState,
@@ -51,7 +49,7 @@ fun SettingsScreen(
     checkUpdate: () -> Unit,
     importData: (Uri, Boolean) -> OneTimeWorkRequest,
     onClickLogcat: () -> Unit,
-    onClickChangeSource: () -> Unit,
+    onClickDataSources: () -> Unit,
     onClickExportUserData: () -> Unit,
     onClickDebugMode: () -> Unit,
     onClickLicenses: () -> Unit,
@@ -74,7 +72,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.extensions_settings),
                 ) {
                     ExtensionsSettingsList(
-                        onClickChangeSource = onClickChangeSource,
+                        onClickDataSources = onClickDataSources,
                         onClickPluginManager = onClickPluginManager
                     )
                 }

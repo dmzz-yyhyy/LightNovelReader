@@ -52,7 +52,7 @@ import io.nightfish.lightnovelreader.api.identifier.Identifier
 import io.nightfish.lightnovelreader.api.web.WebDataSourceItem
 
 @Composable
-fun SourceChangeScreen(
+fun DataSourceListScreen(
     uiState: SourceChangeUiState,
     onClickBack: () -> Unit,
     onApplyClick: (Identifier.DataSource) -> Unit

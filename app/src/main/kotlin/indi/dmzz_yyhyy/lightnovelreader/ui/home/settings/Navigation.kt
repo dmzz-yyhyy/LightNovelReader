@@ -36,8 +36,8 @@ import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.logcat.navigateToSettin
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.logcat.settingsLogcatDestination
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.pluginmanager.navigateToSettingsPluginManagerHomeDestination
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.pluginmanager.settingsPluginManagerNavigation
-import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.sourcechange.navigateToSettingsSourceChangeDestination
-import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.sourcechange.settingsSourceChangeDestination
+import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.sourcechange.navigateToSettingsDataSourceDestination
+import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.sourcechange.settingsDataSourceDestination
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.textformatting.editTextFormattingRuleDialog
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.textformatting.navigateToSettingsTextFormattingManagerDestination
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.textformatting.settingsTextFormattingNavigation
@@ -66,7 +66,7 @@ fun NavEntryScope.settingsDestination() {
             importData = settingsViewModel::importFromFile,
             onClickDebugMode = navigator::navigateToSettingsDebugDestination,
             onClickLicenses = navigator::navigateToSettingsLicensesDestination,
-            onClickChangeSource = navigator::navigateToSettingsSourceChangeDestination,
+            onClickDataSources = navigator::navigateToSettingsDataSourceDestination,
             onClickExportUserData = navigator::navigateToExportUserDataDialog,
             onClickLogcat = navigator::navigateToSettingsLogcatDestination,
             onClickTextFormatting = navigator::navigateToSettingsTextFormattingManagerDestination,
@@ -76,7 +76,7 @@ fun NavEntryScope.settingsDestination() {
             onOptOut = settingsViewModel::trackOptOut
         )
     }
-    settingsSourceChangeDestination()
+    settingsDataSourceDestination()
     exportUserDataDialog()
     editTextFormattingRuleDialog()
     sliderValueDialog()

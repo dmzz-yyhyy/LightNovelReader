@@ -257,6 +257,11 @@
     <string name="settings_storage_manager_desc">Review how storage is used by the app, cache, plugins, and local files.</string>
     <string name="settings_select_data_source">Data Source</string>
     <string name="settings_select_data_source_desc">Switch the app\'s data source</string>
+    <string name="settings_data_sources">Data Sources</string>
+    <string name="settings_sources_conflict_with">Conflicts with %1$s</string>
+    <string name="settings_sources_resolve_conflicts">Resolve conflicts to apply</string>
+    <string name="settings_sources_required">Select at least one source</string>
+    <string name="settings_sources_empty">No sources available</string>
     <string name="settings_plugins">Plugins</string>
     <string name="settings_plugins_desc">Install and manage Plugins</string>
     <string name="settings_app_logs">App Logs</string>

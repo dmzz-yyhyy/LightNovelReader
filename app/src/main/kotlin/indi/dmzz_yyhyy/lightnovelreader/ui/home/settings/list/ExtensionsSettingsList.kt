@@ -11,7 +11,7 @@ import io.nightfish.lightnovelreader.api.ui.components.SettingsClickableEntry
 
 @Composable
 fun ExtensionsSettingsList(
-    onClickChangeSource: () -> Unit,
+    onClickDataSources: () -> Unit,
     onClickPluginManager: () -> Unit
 ) {
     SettingsClickableEntry(
@@ -19,7 +19,7 @@ fun ExtensionsSettingsList(
         painter = painterResource(R.drawable.public_24px),
         title = stringResource(R.string.settings_select_data_source),
         description = stringResource(R.string.settings_select_data_source_desc),
-        onClick = onClickChangeSource
+        onClick = onClickDataSources
     )
     SettingsClickableEntry(
         modifier = Modifier.background(colorScheme.surfaceContainer),
