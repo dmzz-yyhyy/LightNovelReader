@@ -11,9 +11,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,6 +39,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,12 +47,14 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
@@ -67,11 +68,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -79,6 +80,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -116,7 +118,6 @@ import indi.dmzz_yyhyy.lightnovelreader.utils.LocalSnackbarHost
 import indi.dmzz_yyhyy.lightnovelreader.utils.fadeInOnce
 import indi.dmzz_yyhyy.lightnovelreader.utils.fadingEdge
 import indi.dmzz_yyhyy.lightnovelreader.utils.formatDate
-import indi.dmzz_yyhyy.lightnovelreader.utils.isScrollingUp
 import io.nightfish.lightnovelreader.api.book.BookInformation
 import io.nightfish.lightnovelreader.api.book.ChapterInformation
 import io.nightfish.lightnovelreader.api.book.Volume
@@ -145,7 +146,6 @@ fun DetailScreen(
     onRetryBookVolumes: () -> Unit
 ) {
     val navigator = LocalNavigator.current
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val snackbarHostState = LocalSnackbarHost.current
     val context = LocalContext.current
 
@@ -160,14 +160,11 @@ fun DetailScreen(
     var isBookVolumesRetryEnabled by remember { mutableStateOf(true) }
 
     val lazyListState = rememberLazyListState()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(lazyListState)
     val volumesEmpty = uiState.bookVolumes == null || uiState.bookVolumes?.isErr == true
 
     val isCollapsed by remember {
-        derivedStateOf {
-            val visibleItems = lazyListState.layoutInfo.visibleItemsInfo
-            if (visibleItems.isEmpty()) false
-            else visibleItems.none { it.index == 0 }
-        }
+        derivedStateOf { lazyListState.firstVisibleItemIndex > 0 }
     }
 
     val claim = LocalClaimSnackbarHost.current
@@ -177,41 +174,18 @@ fun DetailScreen(
         onDispose { claim(false) }
     }
 
-    val scrollingUp by lazyListState.isScrollingUp()
-    val fabVisible by remember(uiState.bookVolumes, lazyListState) {
-        derivedStateOf {
-            val hasVolumes = uiState.bookVolumes?.isErr == false
-            val allowByDirection = !lazyListState.isScrollInProgress || scrollingUp
-            val canGoForward = lazyListState.canScrollForward
-
-            hasVolumes && canGoForward && allowByDirection
-        }
-    }
-
-
-    val isStartReading = uiState.userReadingData?.lastReadChapterId == null
+    val lastReadId = uiState.userReadingData?.lastReadChapterId
+    val isStartReading = lastReadId == null
     val fabTextRes = if (isStartReading) R.string.start_reading else R.string.continue_reading
-
-    val fabContent = remember {
-        movableContentOf<Boolean, Int, () -> Unit> { visible, textRes, onClick ->
-            AnimatedVisibility(
-                visible = visible,
-                enter = slideInVertically(
-                    initialOffsetY = { it / 4 },
-                    animationSpec = tween(250, easing = FastOutSlowInEasing)
-                ) + fadeIn(tween(200, easing = FastOutSlowInEasing)),
-                exit = slideOutVertically(
-                    targetOffsetY = { it / 4 },
-                    animationSpec = tween(200, easing = FastOutSlowInEasing)
-                ) + fadeOut(tween(150, easing = FastOutSlowInEasing))
-            ) {
-                ExtendedFloatingActionButton(
-                    modifier = Modifier.padding(end = 28.dp, bottom = 28.dp),
-                    onClick = onClick,
-                    icon = { Icon(painterResource(R.drawable.filled_menu_book_24px), null) },
-                    text = { Text(stringResource(textRes)) }
-                )
-            }
+    val volumes = uiState.bookVolumes?.getOr(null)?.volumes.orEmpty()
+    val lastVolume = remember(volumes, lastReadId) {
+        lastReadId?.let { id -> volumes.firstOrNull { volume -> volume.chapters.any { it.id == id } } }
+    }
+    var locateRequested by remember { mutableStateOf(false) }
+    val fabVisible by remember(volumesEmpty, lastVolume, lazyListState) {
+        derivedStateOf {
+            !volumesEmpty && (lastVolume != null || lazyListState.canScrollForward) &&
+                (!lazyListState.isScrollInProgress || lazyListState.lastScrolledBackward)
         }
     }
 
@@ -240,9 +214,33 @@ fun DetailScreen(
                     LnrSnackbar(data)
                 }
 
-                Box(modifier = Modifier.align(Alignment.BottomEnd)) {
-                    fabContent(fabVisible, fabTextRes) {
-                        if (isStartReading) onClickReadFromStart() else onClickContinueReading()
+                AnimatedVisibility(
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                    visible = fabVisible,
+                    enter = slideInVertically(tween(250)) { it / 4 } + fadeIn(tween(200)),
+                    exit = slideOutVertically(tween(200)) { it / 4 } + fadeOut(tween(150))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(end = 28.dp, bottom = 28.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (lastVolume != null) {
+                            SmallFloatingActionButton(
+                                onClick = { locateRequested = true },
+                                shape = CircleShape,
+                                elevation = FloatingActionButtonDefaults.elevation()
+                            ) {
+                                Icon(painterResource(R.drawable.my_location), stringResource(R.string.last_read))
+                            }
+                        }
+                        ExtendedFloatingActionButton(
+                            onClick = {
+                                if (isStartReading) onClickReadFromStart() else onClickContinueReading()
+                            },
+                            icon = { Icon(painterResource(R.drawable.filled_menu_book_24px), null) },
+                            text = { Text(stringResource(fabTextRes)) }
+                        )
                     }
                 }
             }
@@ -288,6 +286,9 @@ fun DetailScreen(
                         bookInformation = it,
                         onClickChapter = onClickChapter,
                         lazyListState = lazyListState,
+                        lastVolume = lastVolume,
+                        locateRequested = locateRequested,
+                        onLocated = { locateRequested = false },
                         cacheBook = cacheBook,
                         requestAddBookToBookshelf = requestAddBookToBookshelf,
                         onClickTag = onClickTag,
@@ -510,13 +511,15 @@ private fun DetailBookInformationErrorOverlay(
 private val itemHorizontalPadding = 18.dp
 private val itemVerticalPadding = 8.dp
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DetailContent(
     modifier: Modifier = Modifier,
     uiState: DetailUiState,
     bookInformation: BookInformation,
     lazyListState: LazyListState,
+    lastVolume: Volume?,
+    locateRequested: Boolean,
+    onLocated: () -> Unit,
     onClickChapter: (Identifier.Chapter) -> Unit,
     cacheBook: (Identifier.Book) -> Unit,
     requestAddBookToBookshelf: (Identifier.Book) -> Unit,
@@ -527,7 +530,33 @@ private fun DetailContent(
     onRetryBookVolumes: () -> Unit,
     isBookVolumesRetryEnabled: Boolean
 ) {
-    var hideReadChapters by remember { mutableStateOf(false) }
+    var hideReadChapters by rememberSaveable { mutableStateOf(false) }
+    val volumes = uiState.bookVolumes?.getOr(null)?.volumes.orEmpty()
+    val progress = uiState.userReadingData?.maxChapterReadingProgressMap
+    val readIds = remember(progress) { progress?.filterValues { it >= 1f }?.keys.orEmpty() }
+    val readCounts = remember(volumes, readIds) {
+        volumes.associate { volume -> volume.volumeId to volume.chapters.count { it.id in readIds } }
+    }
+    var expandedIds by rememberSaveable(
+        volumes,
+        stateSaver = Saver(
+            save = { ArrayList(it) },
+            restore = { it.toSet() }
+        )
+    ) {
+        mutableStateOf(
+            volumes.filter { volume ->
+                volume.chapters.isNotEmpty() &&
+                    (volumes.size > 8 || readCounts.getValue(volume.volumeId) < volume.chapters.size)
+            }.map { it.volumeId }.toSet()
+        )
+    }
+    val lastReadId = uiState.userReadingData?.lastReadChapterId
+    val displayedVolumes = remember(volumes, readIds, hideReadChapters) {
+        if (!hideReadChapters) volumes else volumes.map { volume ->
+            volume.copy(chapters = volume.chapters.filterNot { it.id in readIds })
+        }
+    }
     val deferred = 6
     val framesPerStep = 2
     var visible by rememberSaveable { mutableIntStateOf(0) }
@@ -539,6 +568,25 @@ private fun DetailContent(
         }
     }
 
+    if (locateRequested && visible >= deferred && lastVolume != null && lastReadId != null) {
+        LaunchedEffect(lastVolume, lastReadId) {
+            if (lastReadId in readIds) hideReadChapters = false
+            expandedIds = expandedIds + lastVolume.volumeId
+            val contents = if (hideReadChapters) displayedVolumes else volumes
+            var index = 5
+            for ((volumeId, _, chapters) in contents) {
+                index++
+                if (volumeId == lastVolume.volumeId) {
+                    index += chapters.indexOfFirst { it.id == lastReadId }
+                    lazyListState.requestScrollToItem(index, -lazyListState.layoutInfo.viewportSize.height / 3)
+                    break
+                }
+                if (volumeId in expandedIds) index += chapters.size
+            }
+            onLocated()
+        }
+    }
+
     LazyColumn(
         state = lazyListState,
         modifier = modifier
@@ -547,9 +595,11 @@ private fun DetailContent(
             BookCardBlock(
                 bookInformation = bookInformation,
                 modifier = Modifier
+                    .clipToBounds()
                     .fadeInOnce("book")
                     .graphicsLayer {
-                        translationY = lazyListState.firstVisibleItemScrollOffset * 0.5f
+                        val first = lazyListState.layoutInfo.visibleItemsInfo.firstOrNull()
+                        translationY = if (first?.index == 0) -first.offset * 0.5f else 0f
                     }
                     .fillMaxWidth(),
                 onClickCover = onClickCover
@@ -584,11 +634,13 @@ private fun DetailContent(
             )
         }
 
-        if (visible >= 5) item {
+        if (visible >= 5) stickyHeader { headerIndex ->
             Row(
                 modifier = Modifier
-                    .fadeInOnce("contents")
-                    .padding(horizontal = 18.dp),
+                    .fillMaxWidth()
+                    .background(colorScheme.surface)
+                    .padding(vertical = 4.dp)
+                    .padding(start = 18.dp, end = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -602,25 +654,53 @@ private fun DetailContent(
                     selected = hideReadChapters,
                     onClick = { hideReadChapters = !hideReadChapters }
                 )
+                Spacer(Modifier.weight(1f))
+                IconButton(
+                    enabled = displayedVolumes.any {
+                        it.volumeId in expandedIds && it.chapters.isNotEmpty()
+                    },
+                    onClick = {
+                        expandedIds = emptySet()
+                        if (lazyListState.firstVisibleItemIndex >= headerIndex) {
+                            lazyListState.requestScrollToItem(headerIndex)
+                        }
+                    }
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.collapse_all),
+                        contentDescription = "collapse"
+                    )
+                }
             }
         }
 
-        if (visible >= 6) {
-            uiState.bookVolumes?.onOk { bookVolumes ->
-                items(
-                    items = bookVolumes.volumes,
-                    key = { it.volumeId }
-                ) { volume ->
-                    VolumeItem(
-                        modifier = Modifier.fadeInOnce(volume.volumeId),
-                        volume = volume,
-                        hideReadChapters = hideReadChapters,
-                        readCompletedChapterIds = uiState.userReadingData?.maxChapterReadingProgressMap?.filterValues { it >= 1f }?.keys?.toList()
-                            ?: emptyList(),
-                        onClickChapter = onClickChapter,
-                        volumesSize = bookVolumes.volumes.size,
-                        lastReadingChapterId = uiState.userReadingData?.lastReadChapterId
-                    )
+        if (visible >= deferred) {
+            uiState.bookVolumes?.onOk {
+                displayedVolumes.forEachIndexed { index, volume ->
+                    val id = volume.volumeId
+                    val expanded = id in expandedIds
+                    item(key = id, contentType = "volume") {
+                        VolumeItem(
+                            modifier = Modifier.fadeInOnce(id),
+                            volume = volumes[index],
+                            readCount = readCounts.getValue(id),
+                            expanded = expanded,
+                            canExpand = volume.chapters.isNotEmpty(),
+                            onToggle = {
+                                expandedIds = if (expanded) expandedIds - id else expandedIds + id
+                            }
+                        )
+                    }
+                    if (expanded) {
+                        items(volume.chapters, key = { it.id }, contentType = { "chapter" }) { chapter ->
+                            ChapterItem(
+                                chapter = chapter,
+                                isRead = chapter.id in readIds,
+                                isLastRead = chapter.id == lastReadId,
+                                onClick = { onClickChapter(chapter.id) }
+                            )
+                        }
+                    }
                 }
             }?.onErr { error ->
                 item {
@@ -647,12 +727,15 @@ private fun DetailContent(
         }
 
         item {
-            Spacer(Modifier.height(48.dp))
+            if (lastVolume != null) {
+                Spacer(Modifier.navigationBarsPadding().height(124.dp))
+            } else {
+                Spacer(Modifier.height(48.dp))
+            }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TopBar(
     title: String,
@@ -1151,93 +1234,53 @@ private fun IntroBlock(
 private fun VolumeItem(
     modifier: Modifier,
     volume: Volume,
-    hideReadChapters: Boolean = false,
-    readCompletedChapterIds: List<Identifier.Chapter>,
-    onClickChapter: (Identifier.Chapter) -> Unit,
-    volumesSize: Int,
-    lastReadingChapterId: Identifier.Chapter?
+    readCount: Int,
+    expanded: Boolean,
+    canExpand: Boolean,
+    onToggle: () -> Unit
 ) {
-    val readIds = remember(readCompletedChapterIds) { readCompletedChapterIds.toSet() }
-    val (readCount, totalCount) = remember(volume.volumeId, readIds) {
-        val count = volume.chapters.count { it.id in readIds }
-        count to volume.chapters.size
-    }
+    val totalCount = volume.chapters.size
     val isFullyRead = readCount >= totalCount
-    var expanded by rememberSaveable {
-        mutableStateOf(readCount < totalCount || volumesSize > 8)
-    }
     val rotation by animateFloatAsState(
         targetValue = if (expanded) 90f else 0f,
         animationSpec = tween(200)
     )
 
-    Column(
-        modifier = modifier.fillMaxWidth()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(enabled = canExpand, onClick = onToggle)
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
+        Column(
             modifier = Modifier
-                .clickable { expanded = !expanded }
-                .padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .weight(5f)
+                .padding(vertical = 12.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .weight(5f)
-                    .padding(vertical = 12.dp)
-            ) {
-                Text(
-                    text = volume.volumeTitle,
-                    style = typography.titleMedium,
-                    color = if (isFullyRead) colorScheme.secondary
-                    else colorScheme.onSurface
-                )
-                Text(
-                    text = if (isFullyRead) stringResource(R.string.info_reading_finished)
-                    else stringResource(R.string.info_reading_progress, readCount, totalCount),
-                    style = typography.titleSmall,
-                    fontWeight = FontWeight.Normal,
-                    color = colorScheme.secondary
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            AnimatedVisibility(
-                visible = !hideReadChapters || !isFullyRead,
-                enter = fadeIn(animationSpec = tween(180)) +
-                        slideInHorizontally(
-                            animationSpec = tween(180),
-                            initialOffsetX = { it / 4 }
-                        ),
-                exit = fadeOut(animationSpec = tween(140)) +
-                        slideOutHorizontally(
-                            animationSpec = tween(140),
-                            targetOffsetX = { it / 4 }
-                        )
-            ) {
-                Icon(
-                    modifier = Modifier
-                        .size(16.dp)
-                        .rotate(rotation),
-                    painter = painterResource(id = R.drawable.arrow_forward_ios_24px),
-                    contentDescription = null
-                )
-            }
-            Spacer(Modifier.width(12.dp))
+            Text(
+                text = volume.volumeTitle,
+                style = typography.titleMedium,
+                color = if (isFullyRead) colorScheme.secondary
+                else colorScheme.onSurface
+            )
+            Text(
+                text = if (isFullyRead) stringResource(R.string.info_reading_finished)
+                else stringResource(R.string.info_reading_progress, readCount, totalCount),
+                style = typography.titleSmall,
+                fontWeight = FontWeight.Normal,
+                color = colorScheme.secondary
+            )
         }
-        Column(modifier = Modifier.animateContentSize(animationSpec = tween(250))) {
-            if (expanded) {
-                volume.chapters.forEach { chapter ->
-                    val visible = !(hideReadChapters && chapter.id in readIds)
-                    if (visible) {
-                        ChapterItem(
-                            chapter = chapter,
-                            isRead = chapter.id in readIds,
-                            isLastRead = chapter.id == lastReadingChapterId,
-                            onClick = { onClickChapter(chapter.id) }
-                        )
-                    }
-                }
-            }
+        Spacer(Modifier.weight(1f))
+        if (canExpand) {
+            Icon(
+                modifier = Modifier.size(16.dp).rotate(rotation),
+                painter = painterResource(id = R.drawable.arrow_forward_ios_24px),
+                contentDescription = null
+            )
         }
+        Spacer(Modifier.width(12.dp))
     }
 }
 
