@@ -9,7 +9,6 @@ import com.github.michaelbull.result.coroutines.runSuspendCatching
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.onErr
 import com.github.michaelbull.result.runCatching
-import com.github.michaelbull.result.throwIf
 import dalvik.system.PathClassLoader
 import indi.dmzz_yyhyy.lightnovelreader.data.local.room.LightNovelReaderDatabase
 import indi.dmzz_yyhyy.lightnovelreader.data.local.room.entity.DataSourceEntity
@@ -25,7 +24,6 @@ import io.nightfish.lightnovelreader.api.web.WebBookDataSource
 import io.nightfish.lightnovelreader.api.web.WebBookDataSourceManagerApi
 import io.nightfish.lightnovelreader.api.web.WebDataSource
 import io.nightfish.lightnovelreader.api.web.WebDataSourceItem
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -86,7 +84,6 @@ class WebBookDataSourceManager @Inject constructor(
                 else Err(IllegalStateException("Data source was not registered: ${item.id}"))
             }
             .onErr { error -> closeAfterFailure(scope, error) }
-            .throwIf { it is CancellationException }
     }
 
     private fun registerScopedSource(
