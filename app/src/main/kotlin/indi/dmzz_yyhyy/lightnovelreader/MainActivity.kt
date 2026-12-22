@@ -136,7 +136,7 @@ class MainActivity : ComponentActivity() {
         }
         val writeModeUserData = userDataRepository.userData(UserDataPath.Reader.WriteMode)
         val fontSizeUserData = userDataRepository.userData(UserDataPath.Reader.FontSize)
-        val fontWeightUserData = userDataRepository.userData(UserDataPath.Reader.FontWeigh)
+        val fontWeightUserData = userDataRepository.userData(UserDataPath.Reader.FontWeight)
         val lineHeightUserData =
             userDataRepository.userData(UserDataPath.Reader.LineHeight)
         val letterSpacingUserData =

@@ -29,7 +29,7 @@ import coil3.request.crossfade
 import coil3.request.transformations
 import com.github.panpf.zoomimage.CoilZoomAsyncImage
 import indi.dmzz_yyhyy.lightnovelreader.R
-import indi.dmzz_yyhyy.lightnovelreader.data.image.ImageTransPostProcessingViewModel
+import indi.dmzz_yyhyy.lightnovelreader.data.image.ImagePostProcessingViewModel
 import indi.dmzz_yyhyy.lightnovelreader.utils.network.UserAgentGenerator
 import io.nightfish.lightnovelreader.api.image.ImagePostProcessingPipeline
 import kotlinx.coroutines.Dispatchers
@@ -43,10 +43,10 @@ fun ImageViewerScreen(
     header: Map<String, String> = emptyMap()
 ) {
     val context = LocalContext.current
-    val imageTransPostProcessingViewModel = hiltViewModel<ImageTransPostProcessingViewModel>()
+    val imagePostProcessingViewModel = hiltViewModel<ImagePostProcessingViewModel>()
     val request = remember(imageUri, header) {
-        val transformations = imageTransPostProcessingViewModel
-            .imageTransPostProcessingManager
+        val transformations = imagePostProcessingViewModel
+            .imagePostProcessingManager
             .getCoil3Transformations(ImagePostProcessingPipeline.imageComponent, imageUri)
         ImageRequest.Builder(context)
             .data(imageUri)

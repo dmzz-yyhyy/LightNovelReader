@@ -1,4 +1,4 @@
-package io.nightfish.lightnovelreader.api.w
+package io.nightfish.lightnovelreader.api.worker
 
 import com.github.michaelbull.result.Result
 

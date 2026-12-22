@@ -10,14 +10,14 @@ import coil3.request.crossfade
 import coil3.request.transformations
 import indi.dmzz_yyhyy.lightnovelreader.utils.network.UserAgentGenerator
 import io.nightfish.lightnovelreader.api.image.ImagePostProcessingPipeline
-import io.nightfish.lightnovelreader.api.image.ImageTransPostProcessingManagerApi
+import io.nightfish.lightnovelreader.api.image.ImagePostProcessingManagerApi
 import kotlinx.coroutines.Dispatchers
 
 internal fun imageComponentRequestBuilder(
     context: Context,
     uri: Uri,
     header: Map<String, String>,
-    manager: ImageTransPostProcessingManagerApi
+    manager: ImagePostProcessingManagerApi
 ): ImageRequest.Builder = ImageRequest.Builder(context)
     .data(uri)
     .transformations(

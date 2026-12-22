@@ -7,11 +7,11 @@ package io.nightfish.lightnovelreader.api.web.explore
  * @since Api 2
  */
 abstract class AbstractDefaultExplorePageProvider : ExplorePageProvider.DefaultExplorePageProvider {
-    private val registeredTapPages = linkedMapOf<String, ExploreTapPage>()
+    private val registeredTabPages = linkedMapOf<String, ExploreTabPage>()
     private val registeredExpandedPages = mutableMapOf<String, ExploreExpandedPage>()
-    private var nextTapId = 0
+    private var nextTabId = 0
 
-    override val exploreTapPages: Map<String, ExploreTapPage> get() = registeredTapPages.toMap()
+    override val exploreTabPages: Map<String, ExploreTabPage> get() = registeredTabPages.toMap()
     override val exploreExpandedPages: Map<String, ExploreExpandedPage> get() = registeredExpandedPages.toMap()
 
     /**
@@ -23,9 +23,9 @@ abstract class AbstractDefaultExplorePageProvider : ExplorePageProvider.DefaultE
      *
      * @since Api 4
      */
-    protected fun registerTapPage(id: String, page: ExploreTapPage) {
-        require(id !in registeredTapPages)
-        registeredTapPages[id] = page
+    protected fun registerTabPage(id: String, page: ExploreTabPage) {
+        require(id !in registeredTabPages)
+        registeredTabPages[id] = page
     }
 
     /**
@@ -35,12 +35,12 @@ abstract class AbstractDefaultExplorePageProvider : ExplorePageProvider.DefaultE
      *
      * @since Api 4
      */
-    protected fun registerTapPage(page: ExploreTapPage) {
+    protected fun registerTabPage(page: ExploreTabPage) {
         var id: String
         do {
-            id = (++nextTapId).toString()
-        } while (id in registeredTapPages)
-        registerTapPage(id, page)
+            id = (++nextTabId).toString()
+        } while (id in registeredTabPages)
+        registerTabPage(id, page)
     }
 
     /**

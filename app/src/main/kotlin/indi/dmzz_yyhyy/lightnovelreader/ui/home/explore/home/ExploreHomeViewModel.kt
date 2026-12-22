@@ -8,9 +8,9 @@ import com.github.michaelbull.result.onErr
 import dagger.hilt.android.lifecycle.HiltViewModel
 import indi.dmzz_yyhyy.lightnovelreader.data.explore.ExploreRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.text.TextProcessingRepository
-import io.nightfish.lightnovelreader.api.web.explore.CustomExploreTapPage
+import io.nightfish.lightnovelreader.api.web.explore.CustomExploreTabPage
 import io.nightfish.lightnovelreader.api.web.explore.ExplorePageProvider
-import io.nightfish.lightnovelreader.api.web.explore.ExploreTapPageDataSource
+import io.nightfish.lightnovelreader.api.web.explore.ExploreTabPageDataSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.flowOn
@@ -26,7 +26,7 @@ class ExploreHomeViewModel @Inject constructor(
 ) : ViewModel() {
     private val provider = exploreRepository.explorePageProvider
     private val pages =
-        (provider as? ExplorePageProvider.DefaultExplorePageProvider)?.exploreTapPages
+        (provider as? ExplorePageProvider.DefaultExplorePageProvider)?.exploreTabPages
             ?.values.orEmpty().toList()
     private val mutableUiState = MutableExploreHomeUiState().apply {
         pageTitles = pages.map { it.title }
@@ -55,11 +55,11 @@ class ExploreHomeViewModel @Inject constructor(
         val page = pages.getOrNull(index) ?: return
         rowsJob?.cancel()
         mutableUiState.selectedPage = index
-        mutableUiState.customPage = page as? CustomExploreTapPage
+        mutableUiState.customPage = page as? CustomExploreTabPage
         mutableUiState.explorePageBooksRawList = emptyList()
         mutableUiState.loadError = null
-        mutableUiState.isLoading = page is ExploreTapPageDataSource
-        if (page is ExploreTapPageDataSource) {
+        mutableUiState.isLoading = page is ExploreTabPageDataSource
+        if (page is ExploreTabPageDataSource) {
             rowsJob = viewModelScope.launch {
                 try {
                     runSuspendCatching {

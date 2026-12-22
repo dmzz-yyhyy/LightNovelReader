@@ -14,9 +14,9 @@ class Wenku8ExplorePageProvider(
         mapOf("default" to "", "updated" to "", "popular" to "&v=1", "animated" to "&v=3")
 
     init {
-        registerTapPage(Wenku8HomeExploreTapPage(host, wenku8Api))
-        registerTapPage(Wenku8AllExploreTapPage(host, wenku8Api))
-        registerTapPage(Wenku8TagsExploreTapPage(host, wenku8Api))
+        registerTabPage(Wenku8HomeExploreTabPage(host, wenku8Api))
+        registerTabPage(Wenku8AllExploreTabPage(host, wenku8Api))
+        registerTabPage(Wenku8TagsExploreTabPage(host, wenku8Api))
 
         registerExpandedPage(
             id = "allBook",

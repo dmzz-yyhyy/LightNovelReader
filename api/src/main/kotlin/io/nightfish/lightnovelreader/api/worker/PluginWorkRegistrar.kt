@@ -1,7 +1,6 @@
 package io.nightfish.lightnovelreader.api.worker
 
 import com.github.michaelbull.result.Result
-import io.nightfish.lightnovelreader.api.w.PluginTransferProgress
 import kotlinx.serialization.KSerializer
 
 /**

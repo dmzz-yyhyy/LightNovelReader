@@ -7,11 +7,11 @@ import kotlinx.coroutines.CoroutineScope
 
 /**
  * 探索卡片页的封闭接口
- * 默认探索界面可使用[ExploreTapPageDataSource]或[CustomExploreTapPage]
+ * 默认探索界面可使用[ExploreTabPageDataSource]或[CustomExploreTabPage]
  *
  * @since Api 4
  */
-sealed interface ExploreTapPage {
+sealed interface ExploreTabPage {
     /**
      * 卡片页的显示标题
      *
@@ -87,7 +87,7 @@ interface CustomExplorePageContent {
  *
  * @since Api 4
  */
-interface CustomExploreTapPage : ExploreTapPage, CustomExplorePageContent
+interface CustomExploreTabPage : ExploreTabPage, CustomExplorePageContent
 
 /**
  * 自定义探索展开页的接口

@@ -15,7 +15,7 @@ import indi.dmzz_yyhyy.lightnovelreader.ui.components.ZoomableImage
 import io.nightfish.lightnovelreader.api.content.component.WriteMode
 import io.nightfish.lightnovelreader.api.content.component.render.AbstractContentComponentRender
 import io.nightfish.lightnovelreader.api.content.component.data.ImageComponentData
-import io.nightfish.lightnovelreader.api.image.ImageTransPostProcessingManagerApi
+import io.nightfish.lightnovelreader.api.image.ImagePostProcessingManagerApi
 import io.nightfish.lightnovelreader.api.image.ImagePostProcessingPipeline
 import io.nightfish.lightnovelreader.api.image.ImageSize
 import io.nightfish.lightnovelreader.api.web.WebBookDataSourceManagerApi
@@ -23,7 +23,7 @@ import kotlin.math.roundToInt
 
 class ImageComponentRender(
     private val webBookDataSourceManagerApi: WebBookDataSourceManagerApi,
-    private val imageTransPostProcessingManagerApi: ImageTransPostProcessingManagerApi
+    private val imagePostProcessingManagerApi: ImagePostProcessingManagerApi
 ) : AbstractContentComponentRender<ImageComponentRender, ImageComponentData>() {
     override val id = ImageComponentData.id
 
@@ -46,7 +46,7 @@ class ImageComponentRender(
             WriteMode.Horizontal -> ImageSize(crossSize, null)
             WriteMode.VerticalLTR, WriteMode.VerticalRTL -> ImageSize(null, crossSize)
         }
-        val measured = imageTransPostProcessingManagerApi
+        val measured = this@ImageComponentRender.imagePostProcessingManagerApi
             .getImageTransformations(ImagePostProcessingPipeline.imageComponent)
             .orEmpty()
             .fold(ImageSize(dimensions.width, dimensions.height)) { input, (_, transformation) ->

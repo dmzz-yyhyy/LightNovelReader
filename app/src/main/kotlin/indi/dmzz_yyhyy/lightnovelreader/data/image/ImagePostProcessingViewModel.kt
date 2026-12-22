@@ -5,6 +5,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
 @HiltViewModel
-class ImageTransPostProcessingViewModel @Inject constructor(
-    val imageTransPostProcessingManager: ImageTransPostProcessingManager
+class ImagePostProcessingViewModel @Inject constructor(
+    val imagePostProcessingManager: ImagePostProcessingManager
 ) : ViewModel()

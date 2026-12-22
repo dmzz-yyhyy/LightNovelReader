@@ -106,7 +106,7 @@ class ParagraphComponentRender(
             userDataRepository.userData(path).getOrDefault(fallback)
         return default.copy(
             fontSize = value(UserDataPath.Reader.FontSize, default.fontSize.value).sp,
-            fontWeight = FontWeight(value(UserDataPath.Reader.FontWeigh, default.fontWeight.weight.toFloat()).toInt()),
+            fontWeight = FontWeight(value(UserDataPath.Reader.FontWeight, default.fontWeight.weight.toFloat()).toInt()),
             lineHeight = value(UserDataPath.Reader.LineHeight, default.lineHeight.value).em,
             letterSpacing = value(UserDataPath.Reader.LetterSpacing, default.letterSpacing.value).sp,
             spacingBeforeParagraph = value(UserDataPath.Reader.SpacingBeforeParagraph, default.spacingBeforeParagraph.value).sp,

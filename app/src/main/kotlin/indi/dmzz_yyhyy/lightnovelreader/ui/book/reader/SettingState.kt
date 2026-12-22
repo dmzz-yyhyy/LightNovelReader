@@ -20,7 +20,7 @@ class SettingState(
     val writeMode by writeModeUserData.safeAsState(WriteMode.Horizontal.name)
     val fontSizeUserData = userDataRepository.userData(UserDataPath.Reader.FontSize)
     val lineHeightUserData = userDataRepository.userData(UserDataPath.Reader.LineHeight)
-    val fontWeighUserData = userDataRepository.userData(UserDataPath.Reader.FontWeigh)
+    val fontWeightUserData = userDataRepository.userData(UserDataPath.Reader.FontWeight)
     val spacingAfterParagraphUserData =
         userDataRepository.userData(UserDataPath.Reader.SpacingAfterParagraph)
     val firstLineTextIndentUserData =
@@ -41,7 +41,7 @@ class SettingState(
         userDataRepository.userData(UserDataPath.Reader.IsUsingVolumeKeyFlip)
     val volumeKeyContinuousFlipIntervalUserData =
         userDataRepository.userData(UserDataPath.Reader.VolumeKeyContinuousFlipInterval)
-    val flipAnimeUserData = userDataRepository.userData(UserDataPath.Reader.FlipAnime)
+    val flipAnimationUserData = userDataRepository.userData(UserDataPath.Reader.FlipAnimation)
     val batteryIndicatorDisplayModeUserData =
         userDataRepository.userData(UserDataPath.Reader.BatteryIndicatorDisplayMode)
     val enableTimeIndicatorUserData =
@@ -76,7 +76,7 @@ class SettingState(
 
     val fontSize by fontSizeUserData.safeAsState(readerStyle.fontSize.value)
     val lineHeight by lineHeightUserData.safeAsState(readerStyle.lineHeight.value)
-    val fontWeigh by fontWeighUserData.safeAsState(readerStyle.fontWeight.weight.toFloat())
+    val fontWeight by fontWeightUserData.safeAsState(readerStyle.fontWeight.weight.toFloat())
     val spacingAfterParagraph by spacingAfterParagraphUserData.safeAsState(readerStyle.spacingAfterParagraph.value)
     val firstLineTextIndent by firstLineTextIndentUserData.safeAsState(readerStyle.textIndent.firstLine.value)
     val keepScreenOn by keepScreenOnUserData.safeAsState(false)
@@ -87,7 +87,7 @@ class SettingState(
     val isUsingClickFlipPage by isUsingClickFlipPageUserData.safeAsState(false)
     val isUsingVolumeKeyFlip by isUsingVolumeKeyFlipUserData.safeAsState(false)
     val volumeKeyContinuousFlipInterval by volumeKeyContinuousFlipIntervalUserData.safeAsState(-1f)
-    val flipAnime by flipAnimeUserData.safeAsState(MenuOptions.FlipAnimationOptions.ScrollWithoutShadow)
+    val flipAnimation by flipAnimationUserData.safeAsState(MenuOptions.FlipAnimationOptions.ScrollWithoutShadow)
     val batteryIndicatorDisplayMode by batteryIndicatorDisplayModeUserData.safeAsState("classic")
     val enableTimeIndicator by enableTimeIndicatorUserData.safeAsState(true)
     val enableChapterTitleIndicator by enableChapterTitleIndicatorUserData.safeAsState(true)

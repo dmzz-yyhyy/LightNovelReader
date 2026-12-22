@@ -17,7 +17,7 @@ import com.github.michaelbull.result.fold
 import com.github.michaelbull.result.getOrElse
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import io.nightfish.lightnovelreader.api.w.PluginTransferProgress
+import io.nightfish.lightnovelreader.api.worker.PluginTransferProgress
 import io.nightfish.lightnovelreader.api.worker.PluginWorkState
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive

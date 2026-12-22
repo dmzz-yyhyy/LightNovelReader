@@ -383,8 +383,8 @@ fun LazyListScope.ActionPage(settingState: SettingState) {
                 title = stringResource(R.string.settings_reader_page_turn_anim),
                 description = stringResource(R.string.settings_reader_page_turn_anim_desc),
                 options = MenuOptions.FlipAnimationOptions,
-                selectedOptionKey = settingState.flipAnime,
-                stringUserData = settingState.flipAnimeUserData
+                selectedOptionKey = settingState.flipAnimation,
+                stringUserData = settingState.flipAnimationUserData
             )
         }
     }

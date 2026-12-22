@@ -429,10 +429,10 @@ fun ReaderTextSettings(
             painter = painterResource(R.drawable.format_bold_24px),
             title = stringResource(R.string.settings_theme_text_font_weight),
             unit = "", valueRange = 100f..900f,
-            value = settingState.fontWeigh,
+            value = settingState.fontWeight,
             valueFormat = { (it / 100).toInt() * 100f },
             decimalFormat = "0.#",
-            floatUserData = settingState.fontWeighUserData
+            floatUserData = settingState.fontWeightUserData
         )
 
         SettingsSliderEntry(

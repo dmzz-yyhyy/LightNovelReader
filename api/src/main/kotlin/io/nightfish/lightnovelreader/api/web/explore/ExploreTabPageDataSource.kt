@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
  *
  * @since Api 2
  */
-interface ExploreTapPageDataSource : ExploreTapPage {
+interface ExploreTabPageDataSource : ExploreTabPage {
     /**
      * 获取卡片页行列表的数据流
      *

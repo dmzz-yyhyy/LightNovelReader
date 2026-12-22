@@ -41,7 +41,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
 import indi.dmzz_yyhyy.lightnovelreader.R
-import indi.dmzz_yyhyy.lightnovelreader.data.image.ImageTransPostProcessingViewModel
+import indi.dmzz_yyhyy.lightnovelreader.data.image.ImagePostProcessingViewModel
 import indi.dmzz_yyhyy.lightnovelreader.data.image.imageComponentRequestBuilder
 import io.nightfish.lightnovelreader.api.content.component.WriteMode
 
@@ -58,13 +58,13 @@ fun ZoomableImage(
     val context = LocalContext.current
     var retryKey by remember { mutableIntStateOf(0) }
     var lastError by remember { mutableStateOf<String?>(null) }
-    val imageTransPostProcessingViewModel = hiltViewModel<ImageTransPostProcessingViewModel>()
+    val imagePostProcessingViewModel = hiltViewModel<ImagePostProcessingViewModel>()
     val request = remember(imageUri, header) {
         imageComponentRequestBuilder(
             context,
             imageUri,
             header,
-            imageTransPostProcessingViewModel.imageTransPostProcessingManager
+            imagePostProcessingViewModel.imagePostProcessingManager
         ).listener(
             onSuccess = { _, _ -> lastError = null },
             onError = { _, result -> lastError = result.throwable.localizedMessage }

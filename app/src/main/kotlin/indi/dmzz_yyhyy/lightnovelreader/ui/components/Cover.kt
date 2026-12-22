@@ -24,7 +24,7 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.request.transformations
-import indi.dmzz_yyhyy.lightnovelreader.data.image.ImageTransPostProcessingViewModel
+import indi.dmzz_yyhyy.lightnovelreader.data.image.ImagePostProcessingViewModel
 import indi.dmzz_yyhyy.lightnovelreader.ui.LocalImageHeaderGetter
 import indi.dmzz_yyhyy.lightnovelreader.utils.network.UserAgentGenerator
 import io.nightfish.lightnovelreader.api.image.ImagePostProcessingPipeline
@@ -53,10 +53,10 @@ private fun RemoteBookCover(width: Dp, height: Dp, uri: Uri) {
     val imageHeaderGetter = LocalImageHeaderGetter.current
     val context = LocalContext.current
     val headers = imageHeaderGetter()
-    val imageTransPostProcessingViewModel = hiltViewModel<ImageTransPostProcessingViewModel>()
+    val imagePostProcessingViewModel = hiltViewModel<ImagePostProcessingViewModel>()
     val request = remember(uri, headers) {
-        val transformations = imageTransPostProcessingViewModel
-            .imageTransPostProcessingManager
+        val transformations = imagePostProcessingViewModel
+            .imagePostProcessingManager
             .getCoil3Transformations(ImagePostProcessingPipeline.bookCover, uri)
         ImageRequest.Builder(context)
             .data(uri)

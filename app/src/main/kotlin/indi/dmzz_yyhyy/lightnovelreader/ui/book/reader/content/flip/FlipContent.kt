@@ -121,7 +121,7 @@ internal fun FlipContent(
     var awaitingChapter by remember { mutableStateOf<Identifier.Chapter?>(active.chapterId) }
     var requestedChapter by remember { mutableStateOf<Identifier.Chapter?>(null) }
     var edgeRequest by remember { mutableStateOf<Int?>(null) }
-    val animated = settingState.flipAnime != MenuOptions.FlipAnimationOptions.None
+    val animated = settingState.flipAnimation != MenuOptions.FlipAnimationOptions.None
     val localRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val rtl = if (mode.isVertical) mode == WriteMode.VerticalRTL else localRtl
 

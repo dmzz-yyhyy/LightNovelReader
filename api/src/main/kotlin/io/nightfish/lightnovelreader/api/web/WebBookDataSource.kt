@@ -157,7 +157,7 @@ interface WebBookDataSource {
      *
      * @since Api 4
      */
-    fun progressBookTagClick(tag: Identifier.Tag): NavKey? = null
+    fun processBookTagClick(tag: Identifier.Tag): NavKey? = null
 
     /**
      * 根据卷获取该卷封面的Uri, 用于EPUB分卷导出

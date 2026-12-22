@@ -247,7 +247,7 @@ class Wenku8Api(
     override val explorePageProvider: ExplorePageProvider = Wenku8ExplorePageProvider(host, this)
 
 
-    override fun progressBookTagClick(tag: Identifier.Tag) =
+    override fun processBookTagClick(tag: Identifier.Tag) =
         Wenku8Tags.sourceName(tag)?.let { Route.Main.Explore.Expanded(it) }
 
     override suspend fun getCoverUriInVolume(

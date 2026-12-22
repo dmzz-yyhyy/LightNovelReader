@@ -5,7 +5,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import indi.dmzz_yyhyy.lightnovelreader.data.book.BookRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.bookshelf.BookshelfRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.content.ContentComponentRepository
-import indi.dmzz_yyhyy.lightnovelreader.data.image.ImageTransPostProcessingManager
+import indi.dmzz_yyhyy.lightnovelreader.data.image.ImagePostProcessingManager
 import indi.dmzz_yyhyy.lightnovelreader.data.local.LocalBookDataSource
 import indi.dmzz_yyhyy.lightnovelreader.data.local.room.dao.UserDataDao
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.ApkPluginResources
@@ -23,7 +23,7 @@ import io.nightfish.lightnovelreader.api.bookshelf.BookshelfRepositoryApi
 import io.nightfish.lightnovelreader.api.content.ContentComponentRepositoryApi
 import io.nightfish.lightnovelreader.api.identifier.Identifier
 import io.nightfish.lightnovelreader.api.identifier.IdentifierRegistrar
-import io.nightfish.lightnovelreader.api.image.ImageTransPostProcessingManagerApi
+import io.nightfish.lightnovelreader.api.image.ImagePostProcessingManagerApi
 import io.nightfish.lightnovelreader.api.plugin.LightNovelReaderPlugin
 import io.nightfish.lightnovelreader.api.plugin.PluginContext
 import io.nightfish.lightnovelreader.api.plugin.PluginResources
@@ -45,7 +45,7 @@ class PluginInjector @Inject constructor(
     private val webBookDataSourceManager: WebBookDataSourceManager,
     private val textProcessingRepository: TextProcessingRepository,
     private val contentComponentRepository: ContentComponentRepository,
-    private val imageTransPostProcessingManager: ImageTransPostProcessingManager,
+    private val imagePostProcessingManager: ImagePostProcessingManager,
     private val tagRegistry: TagRegistry,
     private val pluginWork: PluginWorkRuntime,
     pluginInjectorProvider: PluginInjectorProvider,
@@ -67,7 +67,7 @@ class PluginInjector @Inject constructor(
         BookRepositoryApi::class.java to bookRepository,
         BookshelfRepositoryApi::class.java to bookshelfRepository,
         ContentComponentRepositoryApi::class.java to contentComponentRepository,
-        ImageTransPostProcessingManagerApi::class.java to imageTransPostProcessingManager,
+        ImagePostProcessingManagerApi::class.java to imagePostProcessingManager,
         ActivityProviderApi::class.java to topActivityProvider,
         TagManager::class.java to tagManager
     )
@@ -112,7 +112,7 @@ class PluginInjector @Inject constructor(
             TagRegistrar::class.java to tagRegistry.registrar(scope),
             IdentifierRegistrar::class.java to Identifier.registrar(scope),
             TextProcessingRepositoryApi::class.java to textProcessingRepository.scoped(scope),
-            ImageTransPostProcessingManagerApi::class.java to imageTransPostProcessingManager.scoped(
+            ImagePostProcessingManagerApi::class.java to imagePostProcessingManager.scoped(
                 scope
             ),
             WebBookDataSourceManagerApi::class.java to webBookDataSourceManager.scoped(scope),

@@ -123,8 +123,8 @@ fun DataSettingsList(
         painter = painterResource(R.drawable.wifi_proxy_24px),
         title = stringResource(R.string.settings_auto_proxy),
         description = stringResource(R.string.settings_auto_proxy_desc),
-        checked = settingState.isUseProxy,
-        booleanUserData = settingState.isUseProxyUserData
+        checked = settingState.isUsingProxy,
+        booleanUserData = settingState.isUsingProxyUserData
     )
 }
 

@@ -24,7 +24,7 @@ sealed interface ExplorePageProvider {
          *
          * @since Api 4
          */
-        val exploreTapPages: Map<String, ExploreTapPage>
+        val exploreTabPages: Map<String, ExploreTabPage>
 
         /**
          * 以路由标识为键的探索展开页映射

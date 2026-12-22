@@ -24,8 +24,8 @@ class SettingState(
         userDataRepository.userData(UserDataPath.Settings.App.DistributionPlatform)
     val logLevelKeyUserData =
         userDataRepository.userData(UserDataPath.Settings.Data.LogLevel)
-    val isUseProxyUserData =
-        userDataRepository.userData(UserDataPath.Settings.Data.IsUseProxy)
+    val isUsingProxyUserData =
+        userDataRepository.userData(UserDataPath.Settings.Data.IsUsingProxy)
     val enableSimplifiedTraditionalTransformUserData =
         userDataRepository.userData(UserDataPath.Reader.EnableSimplifiedTraditionalTransform)
     val dateFormatUserData =
@@ -43,7 +43,7 @@ class SettingState(
     val updateChannelKey by updateChannelKeyUserData.asState("Development")
     val distributionPlatformKey by distributionPlatformKeyUserData.asState("LnrAPI")
     val logLevelKey by logLevelKeyUserData.asState("none")
-    val isUseProxy by isUseProxyUserData.asState(false)
+    val isUsingProxy by isUsingProxyUserData.asState(false)
     val enableSimplifiedTraditionalTransform by enableSimplifiedTraditionalTransformUserData.safeAsState(
         false
     )

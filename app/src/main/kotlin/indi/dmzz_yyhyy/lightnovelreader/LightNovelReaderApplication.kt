@@ -74,7 +74,7 @@ class LightNovelReaderApplication : Application(), Configuration.Provider {
             matomoAnalytics.trackAppLaunch()
             loggerRepository.startLogging()
             ProxyPool.enable =
-                userDataRepository.userData(UserDataPath.Settings.Data.IsUseProxy)
+                userDataRepository.userData(UserDataPath.Settings.Data.IsUsingProxy)
                     .getOrDefault(false)
         }
     }

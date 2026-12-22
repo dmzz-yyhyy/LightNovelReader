@@ -4,14 +4,14 @@ import android.net.Uri
 import coil3.transform.Transformation
 import io.nightfish.lightnovelreader.api.identifier.Identifier
 import io.nightfish.lightnovelreader.api.image.ImagePostProcessingPipeline
-import io.nightfish.lightnovelreader.api.image.ImageTransPostProcessingManagerApi
+import io.nightfish.lightnovelreader.api.image.ImagePostProcessingManagerApi
 import io.nightfish.lightnovelreader.api.image.ImageTransformation
 import io.nightfish.lightnovelreader.api.plugin.PluginScope
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class ImageTransPostProcessingManager @Inject constructor() : ImageTransPostProcessingManagerApi {
+class ImagePostProcessingManager @Inject constructor() : ImagePostProcessingManagerApi {
     private data class TransformationRegistration(
         val owner: PluginScope?,
         val transformation: ImageTransformation
@@ -37,10 +37,10 @@ class ImageTransPostProcessingManager @Inject constructor() : ImageTransPostProc
         registerTransformation(pipeline, transformationIdentifier, transformation, null)
     }
 
-    fun scoped(scope: PluginScope): ImageTransPostProcessingManagerApi =
-        object : ImageTransPostProcessingManagerApi by this {
+    fun scoped(scope: PluginScope): ImagePostProcessingManagerApi =
+        object : ImagePostProcessingManagerApi by this {
             override fun registerImagePostProcessPipeline(identifier: Identifier.ImagePipeline) {
-                scope.register(this@ImageTransPostProcessingManager, { removeScope(scope) }) {
+                scope.register(this@ImagePostProcessingManager, { removeScope(scope) }) {
                     registerPipeline(identifier, scope)
                 }
             }
@@ -50,7 +50,7 @@ class ImageTransPostProcessingManager @Inject constructor() : ImageTransPostProc
                 transformationIdentifier: Identifier.ImageTransformation,
                 transformation: ImageTransformation
             ) {
-                scope.register(this@ImageTransPostProcessingManager, { removeScope(scope) }) {
+                scope.register(this@ImagePostProcessingManager, { removeScope(scope) }) {
                     registerTransformation(
                         pipeline,
                         transformationIdentifier,

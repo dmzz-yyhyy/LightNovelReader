@@ -71,10 +71,10 @@ open class UserDataPath<T>(
         /** 阅读字体大小 @since Api 2 */
         data object FontSize : UserDataPath<Float>("reader.font_size", Float.serializer())
         /** 阅读字体粗细 @since Api 2 */
-        data object FontWeigh : UserDataPath<Float>("reader.font_weigh", Float.serializer())
+        data object FontWeight : UserDataPath<Float>("reader.font_weigh", Float.serializer())
         /** 行间距 @since Api 2 */
         data object LineHeight : UserDataPath<Float>("reader.line_height_new", Float.serializer())
-        /** 行间距 @since Api 2 */
+        /** 字间距 @since Api 2 */
         data object LetterSpacing : UserDataPath<Float>("reader.letter_spacing", Float.serializer())
         /** 浅色模式文字颜色 @since Api 2 */
         data object TextColor : UserDataPath<Color>("reader.text_color", UserDataColorSerializer)
@@ -117,7 +117,7 @@ open class UserDataPath<T>(
         data object VolumeKeyContinuousFlipInterval :
             UserDataPath<Float>("reader.volume_key_continuous_flip_interval", Float.serializer())
         /** 翻页动画效果 @since Api 2 */
-        data object FlipAnime : UserDataPath<String>("reader.flip_anime", String.serializer())
+        data object FlipAnimation : UserDataPath<String>("reader.flip_anime", String.serializer())
         /** 电量指示器显示模式 @since Api 2 */
         data object BatteryIndicatorDisplayMode :
             UserDataPath<String>("reader.battery_indicator_display_mode", String.serializer())
@@ -247,7 +247,7 @@ open class UserDataPath<T>(
             data object LogLevel :
                 UserDataPath<String>("settings.data.log_level", String.serializer())
             /** 是否使用代理 @since Api 2 */
-            data object IsUseProxy :
+            data object IsUsingProxy :
                 UserDataPath<Boolean>("settings.data.is_use_proxy", Boolean.serializer())
             /** 存储统计快照缓存 @since Api 4 */
             data object StorageUsageSnapshot :

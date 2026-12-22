@@ -5,15 +5,15 @@ import indi.dmzz_yyhyy.lightnovelreader.defaultplugin.wenku8.Wenku8Api
 import io.nightfish.lightnovelreader.api.explore.ExploreBooksRow
 import io.nightfish.lightnovelreader.api.explore.ExploreDisplayBook
 import io.nightfish.lightnovelreader.api.identifier.Identifier
-import io.nightfish.lightnovelreader.api.web.explore.ExploreTapPageDataSource
+import io.nightfish.lightnovelreader.api.web.explore.ExploreTabPageDataSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import org.jsoup.nodes.Document
 
-class Wenku8AllExploreTapPage(
+class Wenku8AllExploreTabPage(
     val host: String,
     val wenku8Api: Wenku8Api
-) : ExploreTapPageDataSource {
+) : ExploreTabPageDataSource {
     override val title = "全部"
 
     override fun getRowsFlow(): Flow<List<ExploreBooksRow>> = flow {

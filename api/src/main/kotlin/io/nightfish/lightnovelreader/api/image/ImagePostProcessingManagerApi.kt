@@ -9,7 +9,7 @@ import io.nightfish.lightnovelreader.api.plugin.PluginScope
  *
  * @since Api 4
  */
-interface ImageTransPostProcessingManagerApi {
+interface ImagePostProcessingManagerApi {
     /**
      * 注册图片后处理管道
      *

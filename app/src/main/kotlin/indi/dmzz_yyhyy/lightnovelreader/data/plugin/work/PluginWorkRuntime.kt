@@ -17,7 +17,7 @@ import indi.dmzz_yyhyy.lightnovelreader.data.plugin.HostPluginScope
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.TopActivityProvider
 import indi.dmzz_yyhyy.lightnovelreader.data.userdata.UserDataRepository
 import io.nightfish.lightnovelreader.api.userdata.UserDataPath
-import io.nightfish.lightnovelreader.api.w.PluginTransferProgress
+import io.nightfish.lightnovelreader.api.worker.PluginTransferProgress
 import io.nightfish.lightnovelreader.api.worker.PluginWorkHandle
 import io.nightfish.lightnovelreader.api.worker.PluginWorkRegistrar
 import io.nightfish.lightnovelreader.api.worker.PluginWorkState
