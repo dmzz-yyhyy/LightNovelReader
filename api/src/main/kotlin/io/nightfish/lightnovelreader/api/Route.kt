@@ -379,6 +379,21 @@ sealed interface Route : NavKey {
         val source: String
     ) : Route
 
+    /**
+     * 插件更新安装器对话框路由
+     *
+     * @param source 已下载的插件更新包的URI字符串
+     * @param packageName 待更新插件的包名
+     * @param expectedVersion 更新清单声明的目标版本号
+     * @since Api 4
+     */
+    @Serializable
+    data class PluginUpdateInstallerDialog(
+        val source: String,
+        val packageName: String,
+        val expectedVersion: Int
+    ) : Route
+
     /** 书本管理器路由 */
     @Serializable
     object BookManager : Route
@@ -393,4 +408,13 @@ sealed interface Route : NavKey {
      */
     @Serializable
     data class PluginStoreInstall(val pluginId: String) : Route
+
+    /**
+     * 插件更新底栏路由
+     *
+     * @param packageName 待更新插件的包名
+     * @since Api 4
+     */
+    @Serializable
+    data class PluginUpdate(val packageName: String) : Route
 }

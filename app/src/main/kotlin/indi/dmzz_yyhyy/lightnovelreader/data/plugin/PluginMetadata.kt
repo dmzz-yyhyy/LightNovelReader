@@ -15,7 +15,8 @@ data class PluginMetadata(
     val updateUrl: String,
     val apiVersion: Int,
     val hasSignature: Boolean,
-    val source: PluginSource = PluginSource.LocalPackage
+    val source: PluginSource = PluginSource.LocalPackage,
+    val homePageUrl: String? = null
 ) {
     companion object {
         fun parse(plugin: Plugin, packageName: String, hasSignature: Boolean) =
@@ -29,7 +30,8 @@ data class PluginMetadata(
                 description = plugin.description,
                 updateUrl = plugin.updateUrl,
                 apiVersion = plugin.apiVersion,
-                hasSignature = hasSignature
+                hasSignature = hasSignature,
+                homePageUrl = plugin.homePageUrl.takeIf { it.isNotBlank() }
             )
     }
 }

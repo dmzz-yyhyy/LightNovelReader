@@ -10,6 +10,8 @@ import androidx.compose.runtime.Recomposer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.os.ParcelCompat
+import com.github.michaelbull.result.get
+import com.github.michaelbull.result.getError
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -96,12 +98,11 @@ internal suspend fun verifyTags(context: Context) {
     }
     check(manager.get(storedTag, type = Identifier.Book.TYPE).isEmpty())
 
-    val fixture = checkNotNull(
-        sources.loadWebDataSourceFromClass(
-            TagFixtureDataSource::class.java,
-            access.pluginInjector()
-        )
+    val loaded = sources.loadWebDataSourceFromClass(
+        TagFixtureDataSource::class.java,
+        access.pluginInjector()
     )
+    val fixture = checkNotNull(loaded.get()) { loaded.getError().toString() }
     val branch = fixture.branch
     val leaf = fixture.leaf
     val custom = fixture.custom

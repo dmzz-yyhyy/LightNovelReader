@@ -219,6 +219,46 @@ class BenchmarkFixtureReceiver : BroadcastReceiver() {
                         "reemit=SUCCEEDED"
                     }
 
+                    "indi.dmzz_yyhyy.lightnovelreader.benchmark.VERIFY_PLUGIN_HOME_PAGE" -> {
+                        verifyPluginHomePage()
+                        "homePage=VERIFIED"
+                    }
+
+                    "indi.dmzz_yyhyy.lightnovelreader.benchmark.VERIFY_PLUGIN_UPDATE" -> {
+                        runBlocking { verifyPluginUpdate() }
+                        "update=VERIFIED"
+                    }
+
+                    "indi.dmzz_yyhyy.lightnovelreader.benchmark.VERIFY_PLUGIN_UPDATE_LIMITS" -> {
+                        runBlocking { verifyPluginUpdateLimits() }
+                        "limits=VERIFIED"
+                    }
+
+                    "indi.dmzz_yyhyy.lightnovelreader.benchmark.VERIFY_PLUGIN_UPDATE_SESSION" -> {
+                        runBlocking { verifyPluginUpdateSession() }
+                        "session=VERIFIED"
+                    }
+
+                    "indi.dmzz_yyhyy.lightnovelreader.benchmark.VERIFY_PLUGIN_UPDATE_GUARD" -> {
+                        runBlocking { verifyPluginUpdateGuard(context) }
+                        "guard=VERIFIED"
+                    }
+
+                    "indi.dmzz_yyhyy.lightnovelreader.benchmark.VERIFY_PLUGIN_DOWNLOAD" -> {
+                        runBlocking { verifyPluginDownload(context.cacheDir) }
+                        "download=VERIFIED"
+                    }
+
+                    "indi.dmzz_yyhyy.lightnovelreader.benchmark.VERIFY_PLUGIN_DOWNLOAD_CANCEL" -> {
+                        runBlocking { verifyPluginDownloadCancellation(context.cacheDir) }
+                        "cancel=VERIFIED"
+                    }
+
+                    "indi.dmzz_yyhyy.lightnovelreader.benchmark.VERIFY_PLUGIN_INSTALL_CANCEL" -> {
+                        runBlocking { verifyPluginInstallCancellation(context) }
+                        "installer=CANCELLED"
+                    }
+
                     "indi.dmzz_yyhyy.lightnovelreader.benchmark.VERIFY_PLUGIN_SCOPE_OWNERSHIP" -> {
                         runBlocking { verifyPluginScopeOwnership(context) }
                         "scope=OWNERSHIP_VERIFIED"

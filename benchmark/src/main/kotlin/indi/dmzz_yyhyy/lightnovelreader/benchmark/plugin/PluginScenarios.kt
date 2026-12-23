@@ -11,6 +11,11 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PluginScenarios : BenchmarkTestCase() {
     @Test
+    fun readsAndStoresOptionalPluginHomePage() {
+        fixtureAction("VERIFY_PLUGIN_HOME_PAGE", "homePage=VERIFIED")
+    }
+
+    @Test
     fun potatoLibInstallsEnablesDisablesAndShowsSignature() {
         launchApp()
         installPotatoLib()

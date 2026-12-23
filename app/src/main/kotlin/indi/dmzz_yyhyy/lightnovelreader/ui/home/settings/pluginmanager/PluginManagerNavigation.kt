@@ -14,13 +14,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import indi.dmzz_yyhyy.lightnovelreader.R
 import indi.dmzz_yyhyy.lightnovelreader.ui.LocalNavigator
 import indi.dmzz_yyhyy.lightnovelreader.ui.dialog.navigateToPluginInstallerDialog
-import indi.dmzz_yyhyy.lightnovelreader.ui.dialog.navigateToPluginStoreInstall
+import indi.dmzz_yyhyy.lightnovelreader.ui.dialog.navigateToPluginUpdate
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.pluginmanager.applist.navigateToSettingsPluginAppListDestination
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.pluginmanager.applist.settingsPluginAppListDestination
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.pluginmanager.detail.navigateToSettingsPluginManagerDetailDestination
@@ -45,12 +46,13 @@ fun NavEntryScope.settingsPluginManagerHomeDestination() {
     entry<Route.Main.Settings.PluginManager.Home> {
         val navigator = LocalNavigator.current
         val context = LocalContext.current
+        val resources = LocalResources.current
         val viewModel = activityHiltViewModel<PluginManagerViewModel>()
         val enabledPluginList by viewModel.enabledPluginFlow.collectAsStateWithLifecycle(emptyList())
         val errorMessageMap = viewModel.errorMessageMap
         val updateChecks by viewModel.pluginUpdateChecks.collectAsStateWithLifecycle()
         val pluginUpdates = updateChecks.updates
-        val updateVersionNames = pluginUpdates.mapValues { it.value.versionName }
+        val updateVersionNames = pluginUpdates.mapValues { it.value.info.versionName }
         var showPluginNoSignatureDialog by remember { mutableStateOf(false) }
         var showPluginErrorDialog by remember { mutableStateOf(false) }
         var showPluginSignatureDialog: String? by remember { mutableStateOf(null) }
@@ -80,7 +82,7 @@ fun NavEntryScope.settingsPluginManagerHomeDestination() {
                 snackbarHostState.showSnackbar(message, withDismissAction = true)
             }
         }
-        val checkUpdateViewActionLabel = "查看"
+        val checkUpdateViewActionLabel = stringResource(R.string.plugin_update_view)
         val errorString = stringResource(R.string.plugin_snackbar_disabled_load_error)
         val notSignedString = stringResource(R.string.plugin_snackbar_not_signed)
         val learnMoreString = stringResource(R.string.plugin_snackbar_learn_more)
@@ -131,11 +133,15 @@ fun NavEntryScope.settingsPluginManagerHomeDestination() {
                 showSnackbar(
                     coroutineScope = coroutineScope,
                     hostState = snackbarHostState,
-                    message = "「$pluginName」有新版本可用：${updateInfo.versionName}",
+                    message = resources.getString(
+                        R.string.plugin_update_notice,
+                        pluginName,
+                        updateInfo.info.versionName
+                    ),
                     actionLabel = checkUpdateViewActionLabel
                 ) {
                     if (it == SnackbarResult.ActionPerformed) {
-                        navigator.navigateToPluginStoreInstall(updateInfo.pluginId)
+                        navigator.navigateToPluginUpdate(packageName)
                     }
                 }
             },
