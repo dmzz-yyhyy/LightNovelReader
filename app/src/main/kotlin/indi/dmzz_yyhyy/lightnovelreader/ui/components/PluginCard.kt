@@ -48,12 +48,14 @@ import androidx.core.graphics.drawable.toBitmap
 import indi.dmzz_yyhyy.lightnovelreader.R
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.PluginMetadata
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.PluginSource
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.store.pluginErrorMessage
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.pluginmanager.horizontalPadding
 import io.nightfish.lightnovelreader.api.ApiCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun PluginCard(
@@ -214,7 +216,7 @@ fun PluginCard(
                         Text(
                             text = stringResource(
                                 R.string.plugin_update_check_failed_with_reason,
-                                error.localizedMessage ?: error.javaClass.simpleName
+                                LocalContext.current.pluginErrorMessage(error)
                             ),
                             style = typography.labelMedium,
                             color = colorScheme.error
@@ -237,7 +239,7 @@ fun PluginCard(
 
                 LaunchedEffect(switchEnabled) {
                     if (!switchEnabled) {
-                        delay(900)
+                        delay(900.milliseconds)
                         switchEnabled = true
                     }
                 }

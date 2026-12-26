@@ -25,7 +25,7 @@ android {
         minSdk = 24
         targetSdk = 37
         // 版本号为x.y.z则versionCode为x*1000000+y*10000+z*1000+debug版本号(开发需要时迭代, 三位数)
-        versionCode = 1_03_00_025
+        versionCode = 1_03_00_026
         versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -168,7 +168,6 @@ dependencies {
     implementation(libs.compose.animation.graphics)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
-    androidTestImplementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.androidx.material.icons.core)
     implementation(libs.compose.ui.graphics)
@@ -207,6 +206,7 @@ dependencies {
     // Kotlin Serialization
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.serialization.cbor)
+    implementation(libs.kotlinx.serialization.toml)
     // Swipe
     implementation(libs.swipe)
     // Potato Auto Proxy

@@ -40,6 +40,7 @@ desugar = "2.1.5"
 documentFile = "1.1.0"
 swipe = "1.3.0"
 kotlinSerialization = "1.11.0"
+tomlkt = "0.5.0"
 kotlinxCoroutinesCore = "1.11.0"
 aboutLibraries = "15.3.0"
 composeShimmer = "1.5.0"
@@ -119,6 +120,7 @@ work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "w
 swipe = { module = "me.saket.swipe:swipe", version.ref = "swipe" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinSerialization" }
 kotlinx-serialization-cbor = { module = "org.jetbrains.kotlinx:kotlinx-serialization-cbor", version.ref = "kotlinSerialization" }
+kotlinx-serialization-toml = { module = "net.peanuuutz.tomlkt:tomlkt", version.ref = "tomlkt" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutinesCore" }
 aboutlibraries-core = { module = "com.mikepenz:aboutlibraries-core", version.ref = "aboutLibraries" }
 aboutlibraries-compose-m3 = { module = "com.mikepenz:aboutlibraries-compose-m3", version.ref = "aboutLibraries" }

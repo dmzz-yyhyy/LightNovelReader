@@ -6,13 +6,25 @@ import android.util.Log
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.michaelbull.result.Err
+import com.github.michaelbull.result.Ok
+import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.coroutines.runSuspendCatching
+import com.github.michaelbull.result.flatten
 import com.github.michaelbull.result.fold
+import com.github.michaelbull.result.getOrElse
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import indi.dmzz_yyhyy.lightnovelreader.R
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.PluginManager
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.install.InstallState
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.install.PluginInstallError
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.install.PluginInstallRequest
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.store.PluginUpdateCheckRepository
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.store.PluginUpdateChecks
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.store.PluginUpdateError
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.store.deletePluginTempFile
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.store.pluginErrorMessage
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.pluginmanager.DeleteStepState
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.pluginmanager.InstallDecision
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.pluginmanager.InstallDecisionType
@@ -22,20 +34,36 @@ import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.pluginmanager.PluginDia
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.pluginmanager.PluginInstallInfo
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.pluginmanager.PluginInstallerDialogUiState
 import io.nightfish.lightnovelreader.api.ApiMetadata
+import io.nightfish.lightnovelreader.api.Route
 import jakarta.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
+
+internal fun Route.PluginUpdateInstallerDialog.toInstallRequest(
+    file: File,
+    checks: PluginUpdateChecks
+): Result<PluginInstallRequest.Update, PluginUpdateError> {
+    // 保留检查时的插件实例，避免同版本覆盖安装后把旧请求交给新实例。
+    val update = checks.updates[packageName] ?: return Err(PluginUpdateError.Stale())
+    if (update.expectedVersion != expectedVersion) return Err(PluginUpdateError.Stale())
+    return Ok(PluginInstallRequest.Update(file, update.installed, expectedVersion))
+}
 
 @HiltViewModel
 class PluginInstallerDialogViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    private val pluginManager: PluginManager
+    private val pluginManager: PluginManager,
+    private val updateRepository: PluginUpdateCheckRepository
 ) : ViewModel() {
     companion object {
         private const val TAG = "PluginInstaller"
@@ -52,6 +80,8 @@ class PluginInstallerDialogViewModel @Inject constructor(
 
     private fun getErrorMessage(throwable: Throwable): String {
         return when (throwable) {
+            is PluginUpdateError -> context.pluginErrorMessage(throwable)
+
             is PluginInstallError.PluginNotSupport -> context.getString(
                 R.string.plugin_error_unsupported_api,
                 throwable.pluginUsedApiVersion,
@@ -77,19 +107,25 @@ class PluginInstallerDialogViewModel @Inject constructor(
     }
 
     fun setSource(source: String) {
-        when {
-            source.startsWith("uninstall:") -> {
-                val packageName = source.removePrefix("uninstall:")
-                startUninstall(packageName)
-            }
-
-            else -> {
-                startInstall(source)
-            }
+        if (source.isBlank() || mutableUiState.mode != PluginDialogMode.Hidden) return
+        if (source.startsWith("uninstall:")) {
+            startUninstall(source.removePrefix("uninstall:"))
+        } else {
+            startInstall(source) { Ok(PluginInstallRequest.Install(it)) }
         }
     }
 
-    private fun startInstall(uriString: String) {
+    internal fun setUpdate(route: Route.PluginUpdateInstallerDialog) {
+        if (mutableUiState.mode != PluginDialogMode.Hidden) return
+        startInstall(route.source) { file ->
+            route.toInstallRequest(file, updateRepository.checks.value)
+        }
+    }
+
+    private fun startInstall(
+        uriString: String,
+        request: (File) -> Result<PluginInstallRequest, PluginUpdateError>
+    ) {
         mutableUiState.mode = PluginDialogMode.Install
         mutableUiState.installStep = InstallStepState.Working
         mutableUiState.installMessage = context.getString(R.string.plugin_install_preparing)
@@ -100,25 +136,23 @@ class PluginInstallerDialogViewModel @Inject constructor(
         mutableUiState.installDecision = null
 
         currentJob = viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val uri = uriString.toUri()
-                val tempFile = copyUriToTempFile(uri) ?: run {
-                    withContext(Dispatchers.Main) {
-                        mutableUiState.installStep = InstallStepState.Completed
-                        mutableUiState.installCompletedSuccess = false
-                        mutableUiState.installCompletedMessage =
-                            context.getString(R.string.plugin_install_read_failed)
-                    }
-                    return@launch
+            val tempFile = copyUriToTempFile(uriString.toUri()).getOrElse { error ->
+                Log.e(TAG, "Could not prepare plugin file", error)
+                withContext(Dispatchers.Main) {
+                    mutableUiState.installStep = InstallStepState.Completed
+                    mutableUiState.installCompletedSuccess = false
+                    mutableUiState.installCompletedMessage =
+                        context.getString(R.string.plugin_install_read_failed)
                 }
-
+                return@launch
+            }
+            try {
                 withContext(Dispatchers.Main) {
                     mutableUiState.installMessage =
                         context.getString(R.string.plugin_install_parse_package_info)
                 }
                 val packageInfo = context.packageManager.getPackageArchiveInfo(tempFile.path, 0)
                 if (packageInfo == null) {
-                    tempFile.delete()
                     withContext(Dispatchers.Main) {
                         mutableUiState.installStep = InstallStepState.Completed
                         mutableUiState.installCompletedSuccess = false
@@ -135,7 +169,9 @@ class PluginInstallerDialogViewModel @Inject constructor(
                     it.publicSourceDir = tempFile.path
                     it.loadIcon(context.packageManager)
                 }
+                val deferred = CompletableDeferred<Boolean>()
                 withContext(Dispatchers.Main) {
+                    userDecisionDeferred = deferred
                     mutableUiState.installInfo = PluginInstallInfo(
                         packageName = packageInfo.packageName,
                         name = pluginLabel,
@@ -152,13 +188,10 @@ class PluginInstallerDialogViewModel @Inject constructor(
                     mutableUiState.installStep = InstallStepState.AwaitingDecision
                 }
 
-                val deferred = CompletableDeferred<Boolean>()
-                userDecisionDeferred = deferred
                 val confirmed = deferred.await()
                 userDecisionDeferred = null
 
                 if (!confirmed) {
-                    tempFile.delete()
                     withContext(Dispatchers.Main) {
                         onCloseDialog()
                     }
@@ -172,7 +205,11 @@ class PluginInstallerDialogViewModel @Inject constructor(
                         context.getString(R.string.plugin_install_preparing)
                 }
 
-                pluginManager.installPlugin(tempFile).collect { state ->
+                val states = request(tempFile).fold(
+                    success = { pluginManager.installPlugin(it) },
+                    failure = { flowOf(InstallState.Error(it)) }
+                )
+                states.collect { state ->
                     withContext(Dispatchers.Main) {
                         when (state) {
                             is InstallState.Start -> {
@@ -206,8 +243,8 @@ class PluginInstallerDialogViewModel @Inject constructor(
                         }
                     }
                 }
-
-                tempFile.delete()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Plugin install unexpected error", e)
                 withContext(Dispatchers.Main) {
@@ -218,6 +255,9 @@ class PluginInstallerDialogViewModel @Inject constructor(
                         getErrorMessage(e)
                     )
                 }
+            } finally {
+                userDecisionDeferred = null
+                deletePluginTempFile(tempFile)
             }
         }
     }
@@ -268,27 +308,31 @@ class PluginInstallerDialogViewModel @Inject constructor(
         }
     }
 
-    private fun copyUriToTempFile(uri: Uri): File? {
-        return try {
-            val tempDir = pluginManager.pluginsTempDir.also { it.mkdirs() }
-            val tempFile = File(tempDir, "install_${System.currentTimeMillis()}.apk")
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                tempFile.outputStream().use { output ->
-                    input.copyTo(output)
-                }
-            }
-            if (uri.scheme == "file") {
-                val sourceFile = File(uri.path ?: "")
-                if (sourceFile.canonicalPath.startsWith(pluginManager.pluginsTempDir.canonicalPath)) {
-                    sourceFile.delete()
-                }
-            }
-            tempFile.setReadOnly()
-            tempFile
-        } catch (_: Exception) {
-            null
+    private fun copyUriToTempFile(uri: Uri): Result<File, Throwable> = runSuspendCatching {
+        val directory = pluginManager.pluginsTempDir
+        val source = uri.path?.takeIf { uri.scheme == "file" }?.let(::File)?.takeIf {
+            it.parentFile?.canonicalFile == directory.canonicalFile && it.name.startsWith("store_")
         }
-    }
+        var pending: File? = null
+        try {
+            directory.mkdirs()
+            val destination = File.createTempFile("install_", ".apk", directory)
+            pending = destination
+            val input = context.contentResolver.openInputStream(uri)
+                ?: return@runSuspendCatching Err(FileNotFoundException("Missing plugin input stream"))
+            input.use { stream ->
+                destination.outputStream().use { output -> stream.copyTo(output) }
+            }
+            if (!destination.setReadOnly()) {
+                return@runSuspendCatching Err(IOException("Could not make plugin file read-only"))
+            }
+            pending = null
+            Ok(destination)
+        } finally {
+            pending?.let(::deletePluginTempFile)
+            source?.let(::deletePluginTempFile)
+        }
+    }.flatten()
 
     fun onCancelOperation() {
         currentJob?.cancel()

@@ -23,6 +23,8 @@ import dalvik.system.PathClassLoader
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.injector.PluginInjector
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.install.InstallState
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.install.PluginInstallError
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.install.PluginInstallRequest
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.store.PluginUpdateError
 import indi.dmzz_yyhyy.lightnovelreader.data.plugin.work.PluginWorkRuntime
 import indi.dmzz_yyhyy.lightnovelreader.data.userdata.UserDataRepository
 import indi.dmzz_yyhyy.lightnovelreader.data.web.WebBookDataSourceManager
@@ -74,6 +76,8 @@ class PluginManager @Inject constructor(
 
     val allPluginList: List<PluginMetadata>
         field = mutableStateListOf<PluginMetadata>()
+
+    internal fun installedPluginSnapshot(): List<PluginMetadata> = allPluginList.toList()
 
     private data class LoadedPlugin(
         val id: Identifier.Plugin,
@@ -354,65 +358,89 @@ class PluginManager @Inject constructor(
         return@runCatching
     }
 
-    fun installPlugin(
-        plugin: File
-    ): Flow<InstallState> = flow {
+    fun installPlugin(plugin: File): Flow<InstallState> =
+        installPlugin(PluginInstallRequest.Install(plugin))
+
+    internal fun installPlugin(request: PluginInstallRequest): Flow<InstallState> = flow {
         emit(InstallState.Start.ParsePackageInfo)
-        val packageInfo = appContext.packageManager.getPackageArchiveInfo(
-            plugin.path,
-            PackageManager.GET_PERMISSIONS
-        )
-        if (packageInfo == null) {
-            emit(InstallState.Error(Error("Failed to get package info from APK file: ${plugin.name}")))
+        val packageName = runSuspendCatching {
+            appContext.packageManager.getPackageArchiveInfo(
+                request.file.path,
+                PackageManager.GET_PERMISSIONS
+            )
+        }.getOrElse {
+            emit(InstallState.Error(it))
+            return@flow
+        }?.packageName
+        if (packageName == null) {
+            emit(InstallState.Error(Error("Failed to get package info from APK file: ${request.file.name}")))
             return@flow
         }
-        val packageName = packageInfo.packageName
-        if (!installingPlugins.add(packageName)) {
+        if (request is PluginInstallRequest.Update && packageName != request.installed.packageName) {
+            emit(InstallState.Error(PluginUpdateError.Mismatch()))
+            return@flow
+        }
+        // 和卸载使用同一把锁登记安装，防止卸载已经通过检查后开始替换文件。
+        if (!pluginLifecycle.withLock { installingPlugins.add(packageName) }) {
             emit(InstallState.Error(IllegalStateException("Plugin installation is already in progress")))
             return@flow
         }
         try {
-            installPluginFile(packageName, plugin).collect { emit(it) }
+            installPluginFile(packageName, request).collect { emit(it) }
         } finally {
             installingPlugins.remove(packageName)
         }
     }.flowOn(Dispatchers.IO)
 
-    private fun installPluginFile(packageName: String, plugin: File): Flow<InstallState> = flow {
+    private fun installPluginFile(
+        packageName: String,
+        request: PluginInstallRequest
+    ): Flow<InstallState> = flow {
         emit(InstallState.Start.Clean)
+        val plugin = request.file
         val pluginDir = getPluginDir(packageName)
         val lock = getPluginInstallLock(pluginDir)
-        if (getPluginRemovalMarker(pluginDir).exists()) {
+        val currentPluginApk = getPluginFile(pluginDir)
+        val removing = getPluginRemovalMarker(pluginDir).exists()
+        if (request is PluginInstallRequest.Update) {
+            if (removing || lock.exists() || !currentPluginApk.isFile ||
+                request.installed.source == PluginSource.InstalledApp ||
+                installedPluginSnapshot().none { it === request.installed }
+            ) {
+                emit(InstallState.Error(PluginUpdateError.Stale()))
+                return@flow
+            }
+        } else if (removing) {
             emit(InstallState.Error(IllegalStateException("Plugin removal is still in progress")))
             return@flow
         }
 
         emit(InstallState.Start.ParsePluginMetadata)
-        val newPluginMetadata = getPluginMetadata(plugin, packageName).onErr {
+        val newPluginMetadata = getPluginMetadata(plugin, packageName).getOrElse {
             emit(InstallState.Error(it))
             return@flow
-        }.get() ?: return@flow
+        }
 
         emit(InstallState.Start.CheckPluginInstallLegality)
-
-        val metadataFile = getPluginMetadataFile(pluginDir)
-        val currentPluginApk = getPluginFile(pluginDir)
-        if (currentPluginApk.exists() && !lock.exists()) {
-            runCatching {
-                metadataFile
-                    .inputStream()
-                    .use {
-                        Json.decodeFromString<PluginMetadata>(it.readBytes().decodeToString())
-                    }
-                    .also { println(it) }
-            }.andThen { currentPluginMetadata ->
-                if (newPluginMetadata.packageName in appPluginInfos.map { it.packageName }) {
+        if (request is PluginInstallRequest.Update || (currentPluginApk.exists() && !lock.exists())) {
+            runSuspendCatching {
+                getPluginMetadataFile(pluginDir).inputStream().use {
+                    Json.decodeFromString<PluginMetadata>(it.readBytes().decodeToString())
+                }
+            }.andThen { current ->
+                if (request is PluginInstallRequest.Update) {
+                    if (current != request.installed) return@andThen Err(PluginUpdateError.Stale())
+                    if (newPluginMetadata.version != request.expectedVersion ||
+                        newPluginMetadata.version <= current.version
+                    ) return@andThen Err(PluginUpdateError.Mismatch())
+                }
+                if (appPluginInfos.any { it.packageName == packageName }) {
                     return@andThen Err(PluginInstallError.AppPluginExist())
                 }
                 if (!ApiCompat.isSupported(newPluginMetadata.apiVersion)) {
-                    return@andThen Err(PluginInstallError.PluginNotSupport(currentPluginMetadata.apiVersion))
+                    return@andThen Err(PluginInstallError.PluginNotSupport(newPluginMetadata.apiVersion))
                 }
-                if (currentPluginMetadata.version > newPluginMetadata.version) {
+                if (current.version > newPluginMetadata.version) {
                     return@andThen Err(PluginInstallError.CurrentPluginVersionTooHighError())
                 }
                 if (!isSignatureMatch(
@@ -422,7 +450,7 @@ class PluginManager @Inject constructor(
                 ) {
                     return@andThen Err(PluginInstallError.PluginSignatureNotMatchError())
                 }
-                return@andThen Ok(Unit)
+                Ok(Unit)
             }.onErr {
                 emit(InstallState.Error(it))
                 return@flow
