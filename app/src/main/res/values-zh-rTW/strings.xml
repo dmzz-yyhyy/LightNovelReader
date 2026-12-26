@@ -438,7 +438,7 @@
     <string name="log_shared">分享的日誌</string>
     <string name="log_crash">App 當機</string>
     <string name="log_empty_list">空日誌列表</string>
-    <string name="detail_info_title">標題</string>
+    <string name="detail_info_title">書名</string>
     <string name="detail_info_id">書本識別碼</string>
     <string name="detail_info_author">作者</string>
     <string name="detail_info_publishing_house">文庫</string>
@@ -607,8 +607,8 @@
     <string name="plugin_delete_deleting">正在刪除…</string>
     <string name="plugin_delete_completed">刪除完成</string>
     <string name="plugin_delete_failed_with_reason">刪除失敗：%1$s</string>
-    <string name="plugin_delete_force">Finish removal</string>
-    <string name="plugin_delete_force_body">Plugin tasks are still cleaning up. You can finish removal now and the remaining files will be removed once the tasks exit.</string>
+    <string name="plugin_delete_force">刪除完成</string>
+    <string name="plugin_delete_force_body">外掛任務還在清理中。你可以現在完成刪除，剩餘的檔案會在任務結束後刪除。</string>
     <string name="plugin_delete_force_completed">外掛已刪除。還在使用的檔案會在稍後清理。</string>
     <string name="plugin_unload_failed_with_reason">Could not unload the plugin: %1$s</string>
     <string name="plugin_transfer_notification_channel">外掛下載</string>
