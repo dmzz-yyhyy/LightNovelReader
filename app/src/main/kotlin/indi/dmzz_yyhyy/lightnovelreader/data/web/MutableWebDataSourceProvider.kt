@@ -15,11 +15,15 @@ class MutableWebDataSourceProvider : WebBookDataSourceProvider {
     override fun isWebDataSourceFounded(): Boolean = _value.origin !is NotFoundWebDataSource
 
     fun update(webBookDataSource: WebBookDataSource) {
-        _value = ProxyCachedWebBookDataSource(
-            ProxyCoalescingWebBookDataSource(
-                ProxyPriorityWebBookDataSource(webBookDataSource)
-            )
-        )
+        update(webBookDataSource.proxied())
     }
 
+    internal fun update(proxy: ProxyWebBookDataSource) {
+        _value = proxy
+    }
 }
+
+internal fun WebBookDataSource.proxied(): ProxyWebBookDataSource =
+    ProxyCachedWebBookDataSource(
+        ProxyCoalescingWebBookDataSource(ProxyPriorityWebBookDataSource(this))
+    )

@@ -45,12 +45,12 @@ import indi.dmzz_yyhyy.lightnovelreader.ui.LocalImageHeaderGetter
 import indi.dmzz_yyhyy.lightnovelreader.ui.LocalNavigator
 import indi.dmzz_yyhyy.lightnovelreader.ui.book.bookNavigation
 import indi.dmzz_yyhyy.lightnovelreader.ui.bookmanager.bookManagerDestination
-import indi.dmzz_yyhyy.lightnovelreader.ui.components.MainNavigationBar
 import indi.dmzz_yyhyy.lightnovelreader.ui.components.LnrSnackbar
+import indi.dmzz_yyhyy.lightnovelreader.ui.components.MainNavigationBar
 import indi.dmzz_yyhyy.lightnovelreader.ui.dialog.addBookToBookshelfDialog
 import indi.dmzz_yyhyy.lightnovelreader.ui.dialog.markAllChaptersAsReadDialog
+import indi.dmzz_yyhyy.lightnovelreader.ui.dialog.pluginDownloadBottomSheet
 import indi.dmzz_yyhyy.lightnovelreader.ui.dialog.pluginInstallerDialog
-import indi.dmzz_yyhyy.lightnovelreader.ui.dialog.pluginStoreInstallBottomSheet
 import indi.dmzz_yyhyy.lightnovelreader.ui.dialog.updatesAvailableDialog
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.homeNavigation
 import indi.dmzz_yyhyy.lightnovelreader.ui.navigation.overlay.OverlaySceneStrategy
@@ -141,7 +141,7 @@ fun LightNovelReaderNavHost(
                             storageManagerDestination()
                             pluginInstallerDialog()
                             markAllChaptersAsReadDialog()
-                            pluginStoreInstallBottomSheet()
+                            pluginDownloadBottomSheet()
                             onBuildNavHost()
                         }
                     }

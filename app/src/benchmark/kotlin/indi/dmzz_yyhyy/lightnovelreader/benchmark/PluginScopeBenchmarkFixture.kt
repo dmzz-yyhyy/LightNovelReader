@@ -45,7 +45,6 @@ import io.nightfish.lightnovelreader.api.image.ImageTransformation
 import io.nightfish.lightnovelreader.api.plugin.LightNovelReaderPlugin
 import io.nightfish.lightnovelreader.api.plugin.PluginContext
 import io.nightfish.lightnovelreader.api.plugin.PluginScope
-import io.nightfish.lightnovelreader.api.plugin.PluginWorkState
 import io.nightfish.lightnovelreader.api.tag.CommonTags
 import io.nightfish.lightnovelreader.api.tag.TagRegistrar
 import io.nightfish.lightnovelreader.api.text.TextProcessingRepositoryApi
@@ -55,6 +54,7 @@ import io.nightfish.lightnovelreader.api.web.WebBookDataSource
 import io.nightfish.lightnovelreader.api.web.WebBookDataSourceManagerApi
 import io.nightfish.lightnovelreader.api.web.WebDataSource
 import io.nightfish.lightnovelreader.api.web.WebDataSourceItem
+import io.nightfish.lightnovelreader.api.worker.PluginWorkState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
@@ -473,10 +473,11 @@ internal class ScopeFixturePlugin(
         )
         content.registrar.id(ScopeFixtureIds.component).component(ScopeFixtureRender::class)
             .data(ScopeFixtureData::class).serializer(serializer).register()
-        sources.registerWebDataSource(
+        val registration = sources.registerWebDataSource(
             source,
             WebDataSourceItem(source.id, "scope fixture", "benchmark")
         )
+        check(registration.isOk)
     }
 }
 

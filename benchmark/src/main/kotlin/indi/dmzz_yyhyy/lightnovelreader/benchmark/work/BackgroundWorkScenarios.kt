@@ -14,6 +14,32 @@ import org.junit.runner.RunWith
 @LargeTest
 @RunWith(AndroidJUnit4::class)
 class BackgroundWorkScenarios : BenchmarkTestCase() {
+    private fun verifyBatchCache(scenario: String) {
+        val report = fixtureReport("VERIFY_BATCH_CACHE", "--es scenario $scenario")
+        assertTrue(report, "cache=$scenario" in report)
+    }
+
+    @Test
+    fun failedSourceRegistrationReleasesOnlyItsOwnScope() = verifyBatchCache("registration")
+
+    @Test
+    fun batchCacheRefreshesAcrossVolumesAndSupportsSingleChapterSources() = verifyBatchCache("refresh")
+
+    @Test
+    fun batchCacheRejectsIncompleteInvalidAndFailedResults() = verifyBatchCache("invalid")
+
+    @Test
+    fun batchCacheStopsOnCancellationAndSourceDeactivation() = verifyBatchCache("cancel")
+
+    @Test
+    fun manualCacheUsesBookOwner() {
+        launchApp()
+        verifyBatchCache("manual")
+    }
+
+    @Test
+    fun automaticCacheUsesBookOwner() = verifyBatchCache("automatic")
+
     @Test
     fun liveBookCacheRunsFromUiUntilCached() {
         launchApp()
@@ -49,7 +75,7 @@ class BackgroundWorkScenarios : BenchmarkTestCase() {
         val pid = shell("pidof $TARGET_PACKAGE").trim()
         assertTrue("Target process was not running", pid.isNotBlank())
         device.pressHome()
-        var workLog = ""
+        var workLog: String
         waitUntil("CheckUpdateWork did not complete successfully", UPDATE_WORK_TIMEOUT, 500L) {
             workLog = shell("logcat -d --pid=$pid")
             "Starting work for indi.dmzz_yyhyy.lightnovelreader.data.work.CheckUpdateWork" in workLog &&

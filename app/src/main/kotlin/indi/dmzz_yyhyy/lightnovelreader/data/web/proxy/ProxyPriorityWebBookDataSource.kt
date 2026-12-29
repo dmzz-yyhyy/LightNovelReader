@@ -13,18 +13,23 @@ class ProxyPriorityWebBookDataSource(
     override val proxiedWebBookDataSource: ProxyWebBookDataSource = this
     private val dispatcher: PriorityDispatcher = PriorityDispatcher(origin.permits)
 
+    override suspend fun <T> withPriority(
+        priority: WebDataSourcePriority,
+        block: suspend () -> T
+    ): T = withContext(dispatcher + PriorityDispatcher.Priority(priority.priority)) { block() }
+
     private fun checkId(value: Identifier) {
         require(value.namespace == origin.id.sourceNamespace) { "ID does not belong to datasource ${origin.id}: $value" }
     }
 
     override suspend fun getBookInformation(id: Identifier.Book, priority: WebDataSourcePriority) =
-        withContext(dispatcher + PriorityDispatcher.Priority(priority.priority)) {
+        withPriority(priority) {
             checkId(id)
             origin.getBookInformation(id).onOk { checkId(it.id); require(it.id == id) }
         }
 
     override suspend fun getBookVolumes(id: Identifier.Book, priority: WebDataSourcePriority) =
-        withContext(dispatcher + PriorityDispatcher.Priority(priority.priority)) {
+        withPriority(priority) {
             checkId(id)
             origin.getBookVolumes(id).onOk { volumes ->
                 require(volumes.bookId == id)
@@ -39,7 +44,7 @@ class ProxyPriorityWebBookDataSource(
         chapterId: Identifier.Chapter,
         bookId: Identifier.Book,
         priority: WebDataSourcePriority
-    ) = withContext(dispatcher + PriorityDispatcher.Priority(priority.priority)) {
+    ) = withPriority(priority) {
         checkId(chapterId)
         checkId(bookId)
         origin.getChapterContent(chapterId, bookId).onOk { chapter ->

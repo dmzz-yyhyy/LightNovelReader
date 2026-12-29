@@ -48,11 +48,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil3.compose.AsyncImage
 import indi.dmzz_yyhyy.lightnovelreader.R
-import indi.dmzz_yyhyy.lightnovelreader.data.plugin.store.StorePlugin
+import indi.dmzz_yyhyy.lightnovelreader.data.plugin.install.PluginReleaseInfo
 import indi.dmzz_yyhyy.lightnovelreader.ui.LocalNavigator
 import indi.dmzz_yyhyy.lightnovelreader.ui.navigation.NavEntryScope
 import indi.dmzz_yyhyy.lightnovelreader.ui.navigation.Navigator
@@ -60,28 +59,37 @@ import indi.dmzz_yyhyy.lightnovelreader.ui.navigation.overlay.overlayEntry
 import io.nightfish.lightnovelreader.api.ApiCompat
 import io.nightfish.lightnovelreader.api.Route
 
-fun NavEntryScope.pluginStoreInstallBottomSheet() {
+fun NavEntryScope.pluginDownloadBottomSheet() {
     overlayEntry<Route.PluginStoreInstall> { entry ->
-        val navigator = LocalNavigator.current
-        val viewModel = hiltViewModel<PluginStoreInstallViewModel>()
-
-        LaunchedEffect(entry.pluginId) {
-            viewModel.load(entry.pluginId)
-        }
-
-        LaunchedEffect(viewModel) {
-            viewModel.navigateToInstall.collect { file ->
-                navigator.popBackStack()
-                navigator.navigateToPluginInstallerDialog(file.toUri().toString())
-            }
-        }
-
-        PluginStoreInstallSheet(
-            state = viewModel.state,
-            onInstall = { plugin -> viewModel.install(plugin) },
-            onDismiss = { navigator.popBackStack() }
-        )
+        PluginDownloadSheet { loadStore(entry.pluginId) }
     }
+    overlayEntry<Route.PluginUpdate> { entry ->
+        PluginDownloadSheet { loadUpdate(entry.packageName) }
+    }
+}
+
+@Composable
+private fun PluginDownloadSheet(load: PluginDownloadViewModel.() -> Unit) {
+    val navigator = LocalNavigator.current
+    val viewModel = hiltViewModel<PluginDownloadViewModel>()
+
+    LaunchedEffect(viewModel) {
+        viewModel.load()
+        viewModel.navigateToInstall.collect { request ->
+            navigator.popBackStack()
+            navigator.navigateToPluginInstallerDialog(request)
+        }
+    }
+
+    PluginDownloadSheet(
+        state = viewModel.state,
+        onInstall = viewModel::install,
+        onDismiss = { navigator.popBackStack() }
+    )
+}
+
+internal fun Navigator.navigateToPluginUpdate(packageName: String) {
+    navigate(Route.PluginUpdate(packageName))
 }
 
 fun Navigator.navigateToPluginStoreInstall(pluginId: String) {
@@ -91,9 +99,9 @@ fun Navigator.navigateToPluginStoreInstall(pluginId: String) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PluginStoreInstallSheet(
-    state: StoreInstallState,
-    onInstall: (StorePlugin) -> Unit,
+private fun PluginDownloadSheet(
+    state: PluginDownloadState,
+    onInstall: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.PartiallyExpanded)
@@ -112,18 +120,18 @@ private fun PluginStoreInstallSheet(
                 .padding(top = 24.dp, start = 24.dp, end = 24.dp, bottom = 16.dp)
         ) {
             when (state) {
-                is StoreInstallState.Loading -> LoadingContent()
-                is StoreInstallState.Error -> ErrorContent(state.message, onDismiss)
-                is StoreInstallState.Ready -> PluginContent(
-                    plugin = state.plugin,
+                is PluginDownloadState.Loading -> LoadingContent()
+                is PluginDownloadState.Error -> ErrorContent(state.message, onDismiss)
+                is PluginDownloadState.Ready -> PluginContent(
+                    plugin = state.candidate.info,
                     downloading = false,
                     downloadProgress = 0f,
-                    onInstall = { onInstall(state.plugin) },
+                    onInstall = onInstall,
                     onDismiss = onDismiss
                 )
 
-                is StoreInstallState.Downloading -> PluginContent(
-                    plugin = state.lastPlugin,
+                is PluginDownloadState.Downloading -> PluginContent(
+                    plugin = state.candidate.info,
                     downloading = true,
                     downloadProgress = state.progress,
                     onInstall = {},
@@ -151,13 +159,7 @@ private fun ErrorContent(message: String, onDismiss: () -> Unit) {
     Text(text = stringResource(R.string.plugin_store_load_failed), style = typography.titleLarge)
     Spacer(Modifier.height(8.dp))
 
-    Text(
-        stringResource(R.string.plugin_store_load_failed_desc),
-        style = typography.bodyMedium,
-        color = colorScheme.error
-    )
-    Spacer(Modifier.height(2.dp))
-    Text(message, style = typography.bodyMedium, color = colorScheme.onSurfaceVariant)
+    Text(message, style = typography.bodyMedium, color = colorScheme.error)
     Spacer(Modifier.height(16.dp))
     Button(
         onClick = onDismiss,
@@ -168,7 +170,7 @@ private fun ErrorContent(message: String, onDismiss: () -> Unit) {
 
 @Composable
 private fun PluginContent(
-    plugin: StorePlugin,
+    plugin: PluginReleaseInfo,
     downloading: Boolean,
     downloadProgress: Float,
     onInstall: () -> Unit,
@@ -176,7 +178,7 @@ private fun PluginContent(
 ) {
     var descriptionExpanded by remember { mutableStateOf(false) }
 
-    val targetApi = plugin.compatibility.targetApi
+    val targetApi = plugin.targetApi
     val isCompatible = targetApi == null || ApiCompat.isSupported(targetApi)
     val progressAnim by animateFloatAsState(
         targetValue = downloadProgress,
@@ -192,9 +194,9 @@ private fun PluginContent(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        if (plugin.assets.icon != null) {
+        if (plugin.iconUrl != null) {
             AsyncImage(
-                model = plugin.assets.icon.url,
+                model = plugin.iconUrl,
                 contentDescription = null,
                 modifier = Modifier
                     .size(56.dp)
@@ -234,7 +236,7 @@ private fun PluginContent(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = stringResource(R.string.plugin_version_prefix, plugin.release.versionName),
+                text = stringResource(R.string.plugin_version_prefix, plugin.versionName),
                 style = typography.bodyMedium,
                 color = colorScheme.onSurface
             )
@@ -341,11 +343,7 @@ private fun PluginContent(
             ) { Text(stringResource(R.string.cancel)) }
         }
 
-        val sizeLabel = formatSize(
-            plugin.download.sizeBytes
-                ?: plugin.download.parts.mapNotNull { it.sizeBytes }.takeIf { it.isNotEmpty() }
-                    ?.sum()
-        )
+        val sizeLabel = formatSize(plugin.sizeBytes)
         val buttonText = when {
             !isCompatible -> stringResource(R.string.plugin_disabled)
             downloading -> stringResource(

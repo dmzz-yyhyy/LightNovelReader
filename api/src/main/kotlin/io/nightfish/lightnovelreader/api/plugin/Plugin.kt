@@ -9,12 +9,16 @@ package io.nightfish.lightnovelreader.api.plugin
  * @property versionName 插件版本名称（字符串）
  * @property author 插件作者
  * @property description 插件的功能或用途描述
- * @property updateUrl 插件更新的基础 URL，用于检查和下载更新
- *
- * 该地址下应包含 `metadata.json` 与 `plugin.apk.lnrp` 文件，
- * 以确保插件更新解析和下载流程能正常工作
- *
  * @property apiVersion 插件编译和运行所依赖的宿主 API 版本
+ * @property homePageUrl 插件的网页主页地址。可省略，空白表示未设置
+ * @property updateUrl TOML 更新清单的 HTTPS 直链。留空时跳过检查
+ *
+ * 清单的 `id` 必须是 APK 包名。宿主比较 `release.version_code` 与 [version]，
+ * 显示 `release.version_name`    和可选的 `release.changelog`。可用 `target_api` 声明目标 API。
+ * `release.download.file` 指向单个 APK 或 LNRP 文件，支持 HTTPS 地址和相对清单的路径。
+ * 如提供 `release.download.sha1`，宿主会在安装前校验文件摘要。
+ * [示例文件](https://raw.githubusercontent.com/yukonisen/plugin-distributions/7f655269ea151ff1d373f067967f9911a7a8bcff/plugin.toml)
+ *
  *
  * 插件安装与运行时会验证该字段：
  * - 同组，且 `apiVersion <= 宿主版本` 时兼容
@@ -30,5 +34,6 @@ annotation class Plugin(
     val author: String,
     val description: String,
     val updateUrl: String,
-    val apiVersion: Int
+    val apiVersion: Int,
+    val homePageUrl: String = ""
 )
