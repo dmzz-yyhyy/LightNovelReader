@@ -26,8 +26,8 @@ import com.github.michaelbull.result.onOk
 import indi.dmzz_yyhyy.lightnovelreader.R
 import indi.dmzz_yyhyy.lightnovelreader.data.work.BookDownloadState
 import indi.dmzz_yyhyy.lightnovelreader.ui.LocalNavigator
+import indi.dmzz_yyhyy.lightnovelreader.ui.book.reader.imageview.ImagePreviewHost
 import indi.dmzz_yyhyy.lightnovelreader.ui.book.reader.navigateToBookReaderDestination
-import indi.dmzz_yyhyy.lightnovelreader.ui.book.reader.navigateToImageViewerDialog
 import indi.dmzz_yyhyy.lightnovelreader.ui.dialog.navigateToAddBookToBookshelfDialog
 import indi.dmzz_yyhyy.lightnovelreader.ui.dialog.navigateToMarkAllChaptersAsReadDialog
 import indi.dmzz_yyhyy.lightnovelreader.ui.navigation.NavEntryScope
@@ -88,45 +88,33 @@ fun NavEntryScope.bookDetailDestination() {
         LaunchedEffect(bookId) {
             viewModel.init(bookId)
         }
-        DetailScreen(
-            uiState = viewModel.uiState,
-            onClickExportToEpub = { settings ->
-                viewModel.exportSettings = settings
+        ImagePreviewHost {
+            DetailScreen(
+                uiState = viewModel.uiState,
+                onClickExportToEpub = { settings ->
+                    viewModel.exportSettings = settings
 
-                viewModel.uiState.bookInformation
-                    ?.map { it.title }
-                    ?.onOk { title ->
-                        when (settings.exportType) {
-                            ExportType.BOOK -> createDataFile(
-                                context,
-                                title,
-                                exportBookToEPUBLauncher
-                            )
+                    viewModel.uiState.bookInformation
+                        ?.map { it.title }
+                        ?.onOk { title ->
+                            when (settings.exportType) {
+                                ExportType.BOOK -> createDataFile(
+                                    context,
+                                    title,
+                                    exportBookToEPUBLauncher
+                                )
 
-                            ExportType.VOLUMES -> selectDirectory(context, exportBookToEPUBLauncher)
+                                ExportType.VOLUMES -> selectDirectory(context, exportBookToEPUBLauncher)
+                            }
+                        }?.onErr {
+                            Toast.makeText(context, it.message, Toast.LENGTH_SHORT).show()
                         }
-                    }?.onErr {
-                        Toast.makeText(context, it.message, Toast.LENGTH_SHORT).show()
-                    }
-            },
-            onClickBackButton = { navigator.popBackStack() },
-            onClickChapter = {
-                navigator.navigateToBookReaderDestination(bookId, it)
-            },
-            onClickReadFromStart = {
-                viewModel.uiState.bookVolumes
-                    ?.map {
-                        it.volumes.firstOrNull()?.chapters?.firstOrNull()?.id
-                    }?.onOk { id ->
-                        id?.let {
-                            navigator.navigateToBookReaderDestination(bookId, it)
-                        }
-                    }?.onErr {
-                        Toast.makeText(context, it.message, Toast.LENGTH_SHORT).show()
-                    }
-            },
-            onClickContinueReading = {
-                if (viewModel.uiState.userReadingData?.lastReadChapterId == null)
+                },
+                onClickBackButton = { navigator.popBackStack() },
+                onClickChapter = {
+                    navigator.navigateToBookReaderDestination(bookId, it)
+                },
+                onClickReadFromStart = {
                     viewModel.uiState.bookVolumes
                         ?.map {
                             it.volumes.firstOrNull()?.chapters?.firstOrNull()?.id
@@ -137,52 +125,66 @@ fun NavEntryScope.bookDetailDestination() {
                         }?.onErr {
                             Toast.makeText(context, it.message, Toast.LENGTH_SHORT).show()
                         }
-                else {
-                    navigator.navigateToBookReaderDestination(
-                        bookId,
-                        viewModel.uiState.userReadingData!!.lastReadChapterId!!,
-                    )
-                }
-            },
-            cacheBook = { bookId ->
-                coroutineScope.launch {
-                    viewModel.cacheBook(bookId).andThen { states ->
-                        runSuspendCatching {
-                            states.collect { state ->
-                                val message = when (state) {
-                                    BookDownloadState.QUEUED -> {
-                                        val title = viewModel.uiState.bookInformation?.get()?.title
-                                            ?: return@collect
-                                        context.getString(R.string.cache_book_started, title)
-                                    }
-                                    BookDownloadState.RUNNING -> context.getString(R.string.cache_book_running)
-                                    BookDownloadState.SUCCEEDED -> context.getString(R.string.cache_book_finished)
-                                    BookDownloadState.FAILED -> context.getString(R.string.cache_book_error)
-                                    BookDownloadState.CANCELLED -> return@collect
+                },
+                onClickContinueReading = {
+                    if (viewModel.uiState.userReadingData?.lastReadChapterId == null)
+                        viewModel.uiState.bookVolumes
+                            ?.map {
+                                it.volumes.firstOrNull()?.chapters?.firstOrNull()?.id
+                            }?.onOk { id ->
+                                id?.let {
+                                    navigator.navigateToBookReaderDestination(bookId, it)
                                 }
-                                showSnackbar(coroutineScope, snackbarHostState, message) { }
+                            }?.onErr {
+                                Toast.makeText(context, it.message, Toast.LENGTH_SHORT).show()
                             }
-                        }
-                    }.onErr { error ->
-                        Log.e("BookDetail", "Could not cache the book", error)
-                        showSnackbar(
-                            coroutineScope, snackbarHostState, context.getString(R.string.cache_book_error)
-                        ) { }
+                    else {
+                        navigator.navigateToBookReaderDestination(
+                            bookId,
+                            viewModel.uiState.userReadingData!!.lastReadChapterId!!,
+                        )
                     }
-                }
-            },
-            requestAddBookToBookshelf = navigator::navigateToAddBookToBookshelfDialog,
-            onClickTag = { viewModel.onClickTag(it)?.let(navigator::navigate) },
-            getTagName = { viewModel.tagManager.getName(it) },
-            onClickCover = navigator::navigateToImageViewerDialog,
-            onClickMarkAsRead = {
-                navigator.navigateToMarkAllChaptersAsReadDialog(bookId)
-            },
-            onRetryBookInformation = viewModel::retryBookInformation,
-            onRetryBookVolumes = viewModel::retryBookVolumes
-        )
+                },
+                cacheBook = { bookId ->
+                    coroutineScope.launch {
+                        viewModel.cacheBook(bookId).andThen { states ->
+                            runSuspendCatching {
+                                states.collect { state ->
+                                    val message = when (state) {
+                                        BookDownloadState.QUEUED -> {
+                                            val title = viewModel.uiState.bookInformation?.get()?.title
+                                                ?: return@collect
+                                            context.getString(R.string.cache_book_started, title)
+                                        }
+                                        BookDownloadState.RUNNING -> context.getString(R.string.cache_book_running)
+                                        BookDownloadState.SUCCEEDED -> context.getString(R.string.cache_book_finished)
+                                        BookDownloadState.FAILED -> context.getString(R.string.cache_book_error)
+                                        BookDownloadState.CANCELLED -> return@collect
+                                    }
+                                    showSnackbar(coroutineScope, snackbarHostState, message) { }
+                                }
+                            }
+                        }.onErr { error ->
+                            Log.e("BookDetail", "Could not cache the book", error)
+                            showSnackbar(
+                                coroutineScope, snackbarHostState, context.getString(R.string.cache_book_error)
+                            ) { }
+                        }
+                    }
+                },
+                requestAddBookToBookshelf = navigator::navigateToAddBookToBookshelfDialog,
+                onClickTag = { viewModel.onClickTag(it)?.let(navigator::navigate) },
+                getTagName = { viewModel.tagManager.getName(it) },
+                onClickMarkAsRead = {
+                    navigator.navigateToMarkAllChaptersAsReadDialog(bookId)
+                },
+                onRetryBookInformation = viewModel::retryBookInformation,
+                onRetryBookVolumes = viewModel::retryBookVolumes
+            )
+        }
     }
 }
+
 fun Navigator.navigateToBookDetailDestination(bookId: Identifier.Book) {
     navigate(Route.Book.Detail(bookId))
 }

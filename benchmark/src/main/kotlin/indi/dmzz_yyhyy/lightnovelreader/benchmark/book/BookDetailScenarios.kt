@@ -114,9 +114,10 @@ class BookDetailScenarios : ReaderTestCase() {
             .minByOrNull { it.visibleBounds.left }
         assertTrue("Generated cover title was not visible", coverTitle != null)
         tap(coverTitle!!)
-        visibleDescription("close")
-        visibleDescription("save")
-        tapDescription("close")
+        val preview = By.res("image-preview")
+        assertTrue(device.wait(Until.hasObject(preview), 5_000L))
+        pressBack()
+        assertTrue(device.wait(Until.gone(preview), 5_000L))
         visibleText(PRIMARY_BOOK)
     }
 

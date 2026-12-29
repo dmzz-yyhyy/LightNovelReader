@@ -31,9 +31,16 @@ import io.nightfish.lightnovelreader.api.image.ImagePostProcessingPipeline
 import kotlinx.coroutines.Dispatchers
 
 @Composable
-fun Cover(width: Dp, height: Dp, uri: Uri, title: String, rounded: Dp = 8.dp) {
+fun Cover(
+    width: Dp,
+    height: Dp,
+    uri: Uri,
+    title: String,
+    rounded: Dp = 8.dp,
+    modifier: Modifier = Modifier
+) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(width, height)
             .graphicsLayer {
                 shape = RoundedCornerShape(rounded)
@@ -49,12 +56,10 @@ fun Cover(width: Dp, height: Dp, uri: Uri, title: String, rounded: Dp = 8.dp) {
 }
 
 @Composable
-private fun RemoteBookCover(width: Dp, height: Dp, uri: Uri) {
-    val imageHeaderGetter = LocalImageHeaderGetter.current
+internal fun rememberCoverRequest(uri: Uri, headers: Map<String, String>): ImageRequest {
     val context = LocalContext.current
-    val headers = imageHeaderGetter()
     val imageTransPostProcessingViewModel = hiltViewModel<ImageTransPostProcessingViewModel>()
-    val request = remember(uri, headers) {
+    return remember(uri, headers) {
         val transformations = imageTransPostProcessingViewModel
             .imageTransPostProcessingManager
             .getCoil3Transformations(ImagePostProcessingPipeline.bookCover, uri)
@@ -74,10 +79,14 @@ private fun RemoteBookCover(width: Dp, height: Dp, uri: Uri) {
                 }.build()
             )
             .build()
-
     }
+}
+
+@Composable
+private fun RemoteBookCover(width: Dp, height: Dp, uri: Uri) {
+    val headers = LocalImageHeaderGetter.current()
     SubcomposeAsyncImage(
-        model = request,
+        model = rememberCoverRequest(uri, headers),
         contentDescription = "cover",
         contentScale = ContentScale.Crop,
         modifier = Modifier.size(width, height),

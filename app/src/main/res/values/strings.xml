@@ -90,6 +90,10 @@
     <string name="nothing_here_desc_book_manager">No books are currently downloading</string>
     <string name="offline">Oops</string>
     <string name="offline_desc">Please check the availability of the source website and your proxy settings.</string>
+    <string name="view_image">View</string>
+    <string name="save_image">Save</string>
+    <string name="share_image">Share</string>
+    <string name="share_image_failed">Could not share image</string>
     <string name="saved_to_pictures_dir">Saved to Pictures/LightNovelReader/%s</string>
     <string name="save_failed">Save failed</string>
     <string name="reader_custom_font_load_failed">Failed to load custom font, reverted to default.</string>

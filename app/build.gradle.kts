@@ -25,7 +25,7 @@ android {
         minSdk = 24
         targetSdk = 37
         // 版本号为x.y.z则versionCode为x*1000000+y*10000+z*1000+debug版本号(开发需要时迭代, 三位数)
-        versionCode = 1_03_00_024
+        versionCode = 1_03_00_025
         versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -243,8 +243,6 @@ dependencies {
     implementation(libs.ktor.client.encoding)
     // Logger
     implementation(libs.slf4j.android)
-    // ZoomImage
-    implementation(libs.zoomimage.compose.coil3)
     // Resilient
     implementation(libs.resilient)
 }
