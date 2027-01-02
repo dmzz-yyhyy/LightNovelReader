@@ -4,13 +4,10 @@ import android.content.Context
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import indi.dmzz_yyhyy.lightnovelreader.data.image.ImageDimensions
-import indi.dmzz_yyhyy.lightnovelreader.ui.LocalNavigator
-import indi.dmzz_yyhyy.lightnovelreader.ui.book.reader.navigateToImageViewerDialog
 import indi.dmzz_yyhyy.lightnovelreader.ui.components.ZoomableImage
 import io.nightfish.lightnovelreader.api.content.component.WriteMode
 import io.nightfish.lightnovelreader.api.content.component.render.AbstractContentComponentRender
@@ -69,9 +66,6 @@ class ImageComponentRender(
         orientation: WriteMode,
         data: ImageComponentData
     ) {
-        val imageHeader =
-            remember(webBookDataSourceManagerApi.getWebDataSource()) { webBookDataSourceManagerApi.getWebDataSource().imageHeader }
-        val navigator = LocalNavigator.current
         ZoomableImage(
             imageUri = data.uri,
             modifier = when (orientation) {
@@ -79,10 +73,7 @@ class ImageComponentRender(
                 WriteMode.VerticalLTR, WriteMode.VerticalRTL -> modifier.fillMaxHeight()
             },
             orientation = orientation,
-            onViewImage = {
-                navigator.navigateToImageViewerDialog(data.uri)
-            },
-            header = imageHeader
+            header = webBookDataSourceManagerApi.getWebDataSource().imageHeader
         )
     }
 }

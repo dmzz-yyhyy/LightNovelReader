@@ -321,16 +321,6 @@ sealed interface Route : NavKey {
                 return result
             }
         }
-
-        /**
-         * 图片查看器对话框路由
-         *
-         * @param imageUri 图片的URI字符串
-         */
-        @Serializable
-        data class ImageViewerDialog(
-            val imageUri: String
-        ) : Route
     }
 
     /** 有可用更新提示对话框路由 */

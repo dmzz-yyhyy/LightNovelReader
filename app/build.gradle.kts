@@ -243,8 +243,6 @@ dependencies {
     implementation(libs.ktor.client.encoding)
     // Logger
     implementation(libs.slf4j.android)
-    // ZoomImage
-    implementation(libs.zoomimage.compose.coil3)
     // Resilient
     implementation(libs.resilient)
 }

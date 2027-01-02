@@ -1,6 +1,5 @@
 package indi.dmzz_yyhyy.lightnovelreader.ui.book.detail
 
-import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -35,7 +34,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -71,7 +69,6 @@ import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -102,6 +99,7 @@ import indi.dmzz_yyhyy.lightnovelreader.R
 import indi.dmzz_yyhyy.lightnovelreader.data.book.get
 import indi.dmzz_yyhyy.lightnovelreader.data.download.DownloadItem
 import indi.dmzz_yyhyy.lightnovelreader.ui.LocalNavigator
+import indi.dmzz_yyhyy.lightnovelreader.ui.book.reader.imageview.coverPreview
 import indi.dmzz_yyhyy.lightnovelreader.ui.components.Cover
 import indi.dmzz_yyhyy.lightnovelreader.ui.components.ErrorPage
 import indi.dmzz_yyhyy.lightnovelreader.ui.components.LnrSnackbar
@@ -110,7 +108,6 @@ import indi.dmzz_yyhyy.lightnovelreader.ui.components.SwitchChip
 import indi.dmzz_yyhyy.lightnovelreader.ui.components.rememberLoadingSkeletonShimmer
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.bookshelf.home.BookStatusIcon
 import indi.dmzz_yyhyy.lightnovelreader.ui.home.settings.textformatting.rules.navigateToSettingsTextFormattingRulesDestination
-import indi.dmzz_yyhyy.lightnovelreader.utils.DefaultBookCoverRenderer
 import indi.dmzz_yyhyy.lightnovelreader.utils.LocalClaimSnackbarHost
 import indi.dmzz_yyhyy.lightnovelreader.utils.LocalSnackbarHost
 import indi.dmzz_yyhyy.lightnovelreader.utils.fadeInOnce
@@ -122,9 +119,6 @@ import io.nightfish.lightnovelreader.api.book.ChapterInformation
 import io.nightfish.lightnovelreader.api.book.Volume
 import io.nightfish.lightnovelreader.api.error.WebRequestError
 import io.nightfish.lightnovelreader.api.identifier.Identifier
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -139,7 +133,6 @@ fun DetailScreen(
     requestAddBookToBookshelf: (Identifier.Book) -> Unit,
     onClickTag: (Identifier.Tag) -> Unit,
     getTagName: @Composable (Identifier.Tag) -> String,
-    onClickCover: (Uri) -> Unit,
     onClickMarkAsRead: () -> Unit,
     onRetryBookInformation: () -> Unit,
     onRetryBookVolumes: () -> Unit
@@ -292,7 +285,6 @@ fun DetailScreen(
                         requestAddBookToBookshelf = requestAddBookToBookshelf,
                         onClickTag = onClickTag,
                         getTagName = getTagName,
-                        onClickCover = onClickCover,
                         onClickShowInfo = { showInfoBottomSheet = true },
                         onRetryBookVolumes = onRetryBookVolumes,
                         isBookVolumesRetryEnabled = isBookVolumesRetryEnabled
@@ -522,7 +514,6 @@ private fun DetailContent(
     requestAddBookToBookshelf: (Identifier.Book) -> Unit,
     onClickTag: (Identifier.Tag) -> Unit,
     getTagName: @Composable (Identifier.Tag) -> String,
-    onClickCover: (Uri) -> Unit,
     onClickShowInfo: () -> Unit,
     onRetryBookVolumes: () -> Unit,
     isBookVolumesRetryEnabled: Boolean
@@ -552,7 +543,6 @@ private fun DetailContent(
                         translationY = lazyListState.firstVisibleItemScrollOffset * 0.5f
                     }
                     .fillMaxWidth(),
-                onClickCover = onClickCover
             )
         }
 
@@ -806,10 +796,7 @@ private fun TopBarActions(
 private fun BookCardBlock(
     bookInformation: BookInformation,
     modifier: Modifier,
-    onClickCover: (Uri) -> Unit
 ) {
-    val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
     val updateText = if (bookInformation.isComplete) {
         stringResource(R.string.book_completed)
     } else {
@@ -827,35 +814,13 @@ private fun BookCardBlock(
             .padding(horizontal = itemHorizontalPadding, vertical = 20.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .wrapContentSize()
-                .clickable(
-                    onClick = {
-                        if (bookInformation.coverUri == Uri.EMPTY) {
-                            coroutineScope.launch {
-                                val uri = withContext(Dispatchers.IO) {
-                                    DefaultBookCoverRenderer.cacheUri(
-                                        context,
-                                        bookInformation.title
-                                    )
-                                }
-                                onClickCover(uri)
-                            }
-                        } else {
-                            onClickCover(bookInformation.coverUri)
-                        }
-                    }
-                )
-        ) {
-            Cover(
-                height = 178.dp,
-                width = 122.dp,
-                uri = bookInformation.coverUri,
-                title = bookInformation.title,
-                rounded = 8.dp
-            )
-        }
+        Cover(
+            width = 122.dp,
+            height = 178.dp,
+            uri = bookInformation.coverUri,
+            title = bookInformation.title,
+            modifier = Modifier.coverPreview(bookInformation.coverUri, bookInformation.title)
+        )
         Column(
             modifier = Modifier
                 .padding(start = 16.dp),
